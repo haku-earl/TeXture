@@ -14,6 +14,8 @@
   import FileTree from './lib/files/FileTree.svelte'
   import { onFsChange, type LoadedConfig } from './lib/ipc'
   import PaneTabs from './lib/layout/PaneTabs.svelte'
+  import { PdfController } from './lib/pdf/pdf.svelte'
+  import PdfPane from './lib/pdf/PdfPane.svelte'
   import Splitter from './lib/layout/Splitter.svelte'
   import Toolbar from './lib/layout/Toolbar.svelte'
   import {
@@ -37,15 +39,40 @@
       autoSave: loaded.config.editor.auto_save,
       showWhitespace: loaded.config.editor.show_whitespace,
     }
+    pdf.syncOnCursor = loaded.config.pdf.sync_on_cursor
     if (loaded.error && loaded.error !== reportedConfigError) {
       message(loaded.error, { title: 'TeXture', kind: 'warning' })
     }
     reportedConfigError = loaded.error
   }
 
-  // ビルドに失敗したら、下部パネルをビルドログに切り替える（問題パネルは P4 で作る）
-  const build = new BuildController(ws, { onFailure: () => (bottomTab = 'log'), onConfig: applyConfig })
+  const build = new BuildController(ws, {
+    // ビルドに失敗したら、下部パネルをビルドログに切り替える（問題パネルは P4 で作る）
+    onFailure: () => (bottomTab = 'log'),
+    onConfig: applyConfig,
+    // PDF が更新されたら、位置を保って読み直す
+    onFinished: (e, root) => pdf.handleBuildFinished(e, root),
+  })
   ws.onSaved = (doc) => build.handleSaved(doc)
+
+  const pdf = new PdfController(ws, build, { onShow: () => (rightTab = 'pdf') })
+  ws.onCursorLine = (doc) => pdf.handleCursorLine(doc)
+
+  // フォルダを開き直したら PDF を消す
+  let shownFolder: string | null = null
+  $effect(() => {
+    const folder = ws.root
+    untrack(() => {
+      if (shownFolder !== null && folder !== shownFolder) pdf.reset()
+      shownFolder = folder
+    })
+  })
+
+  // 開いているファイルが変わったら、そのルートファイルの PDF を表示する（まだ表示していなければ）
+  $effect(() => {
+    const path = ws.activePath
+    if (path) untrack(() => pdf.followActive(path))
+  })
 
   /** 設定ファイルを読み直す（起動時と、ウィンドウに戻ってきたとき） */
   function reloadConfig() {
@@ -91,10 +118,15 @@
       e.preventDefault()
       return
     }
-    // Ctrl+Alt+B: ビルド（キー配列に左右されないよう物理キーで判定する）
+    // Ctrl+Alt+B: ビルド、Ctrl+Alt+J: 順方向検索（キー配列に左右されないよう物理キーで判定する）
     if (e.ctrlKey && e.altKey && !e.shiftKey && e.code === 'KeyB') {
       e.preventDefault()
       build.buildManually()
+      return
+    }
+    if (e.ctrlKey && e.altKey && !e.shiftKey && e.code === 'KeyJ') {
+      e.preventDefault()
+      pdf.forwardSearch()
       return
     }
     if (!e.ctrlKey || e.altKey || e.shiftKey) return
@@ -143,6 +175,8 @@
   <Toolbar
     {build}
     canBuild={ws.root !== null}
+    canSync={ws.active !== null}
+    onsync={() => pdf.forwardSearch()}
     onshowtikz={() => (rightTab = 'tikz')}
     onshowlog={() => (bottomTab = 'log')}
   />
@@ -213,9 +247,11 @@
         bind:active={rightTab}
       >
         {#snippet children(tab)}
-          {#if tab === 'pdf'}
-            <p class="placeholder">ビルドすると、ここに PDF が表示されます</p>
-          {:else}
+          <!-- PDF は TikZ タブの間も破棄せず隠すだけにする（表示位置と読み込んだ PDF を保つ） -->
+          <div class={['pdf-holder', { hidden: tab !== 'pdf' }]}>
+            <PdfPane {pdf} />
+          </div>
+          {#if tab === 'tikz'}
             <p class="placeholder">
               カーソルを tikzpicture 環境の中に置くと、ここにプレビューが表示されます
             </p>
@@ -281,5 +317,11 @@
   .editor-body {
     flex: 1;
     min-height: 0;
+  }
+  .pdf-holder {
+    height: 100%;
+  }
+  .pdf-holder.hidden {
+    display: none;
   }
 </style>

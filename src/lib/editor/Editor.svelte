@@ -29,10 +29,17 @@
     view.setState(next.state)
     next.view = view
     attached = next
-    const scrollTop = next.scrollTop
-    requestAnimationFrame(() => {
-      if (view && attached === next) view.scrollDOM.scrollTop = scrollTop
-    })
+    const reveal = next.pendingReveal
+    next.pendingReveal = null
+    if (reveal !== null) {
+      // 逆方向検索などで、表示する前に位置が指定された
+      view.dispatch({ effects: EditorView.scrollIntoView(reveal, { y: 'center' }) })
+    } else {
+      const scrollTop = next.scrollTop
+      requestAnimationFrame(() => {
+        if (view && attached === next) view.scrollDOM.scrollTop = scrollTop
+      })
+    }
     view.focus()
   }
 

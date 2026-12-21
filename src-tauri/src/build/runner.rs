@@ -294,14 +294,14 @@ fn elapsed_ms(since: Instant) -> u64 {
 
 /// コンソール窓を出さず、子孫ごと止められるように起動する
 #[cfg(windows)]
-fn detach(command: &mut Command) {
+pub(crate) fn detach(command: &mut Command) {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     command.creation_flags(CREATE_NO_WINDOW);
 }
 
 #[cfg(unix)]
-fn detach(command: &mut Command) {
+pub(crate) fn detach(command: &mut Command) {
     use std::os::unix::process::CommandExt;
     command.process_group(0);
 }
@@ -510,33 +510,13 @@ mod tests {
         assert!(!manager.cancel(), "止めるものはもう無い");
     }
 
-    /// fixtures の文書を日本語のフォルダに写す
-    fn copy_fixture(name: &str, dest: &Path) {
-        let src = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../tests/fixtures/docs")
-            .join(name);
-        copy_dir(&src, dest);
-    }
-
-    fn copy_dir(src: &Path, dest: &Path) {
-        std::fs::create_dir_all(dest).unwrap();
-        for entry in std::fs::read_dir(src).unwrap().flatten() {
-            let target = dest.join(entry.file_name());
-            if entry.path().is_dir() {
-                copy_dir(&entry.path(), &target);
-            } else {
-                std::fs::copy(entry.path(), target).unwrap();
-            }
-        }
-    }
-
     /// 実際に TeX Live でビルドする（TeX Live が必要なので、`cargo test -- --ignored` で実行する）
     #[test]
     #[ignore = "TeX Live が必要"]
     fn 実際に_uplatex_でビルドする() {
         let dir = tempfile::tempdir().unwrap();
         let root_dir = dir.path().join("日本語 フォルダ").join("基本");
-        copy_fixture("basic-jsarticle", &root_dir);
+        crate::testutil::copy_fixture("basic-jsarticle", &root_dir);
         let root = root_dir.join("main.tex");
         let config =
             crate::config::parse("[build]\noutdir = \"%DOCFILE%_pdf\"\nauxdir = \"out\"\n")

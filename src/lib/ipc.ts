@@ -33,6 +33,11 @@ export function readTextFile(path: string): Promise<TextFile> {
   return invoke('read_text_file', { path })
 }
 
+/** バイナリファイル（PDF）を読む */
+export function readBinaryFile(path: string): Promise<ArrayBuffer> {
+  return invoke('read_binary_file', { path })
+}
+
 export function writeTextFile(path: string, text: string, eol: Eol, bom: boolean): Promise<void> {
   return invoke('write_text_file', { path, text, eol, bom })
 }
@@ -65,6 +70,9 @@ export interface Config {
   editor: {
     auto_save: boolean
     show_whitespace: boolean
+  }
+  pdf: {
+    sync_on_cursor: boolean
   }
 }
 
@@ -161,4 +169,42 @@ export function onBuildLog(handler: (e: BuildLog) => void): Promise<UnlistenFn> 
 
 export function onBuildFinished(handler: (e: BuildFinished) => void): Promise<UnlistenFn> {
   return listen<BuildFinished>('build-finished', (event) => handler(event.payload))
+}
+
+/** ルートファイルをビルドしたときの PDF の場所（設定の出力先から求める）。まだ無ければ null */
+export function pdfPathFor(root: string, recipe: string | null): Promise<string | null> {
+  return invoke('pdf_path_for', { root, recipe })
+}
+
+// ---- SyncTeX（src-tauri/src/synctex.rs）。座標は bp、ページの左上が原点 ----
+
+export interface PdfRect {
+  /** 1 から数えたページ番号 */
+  page: number
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+export interface SourcePos {
+  file: string
+  /** 1 から数えた行 */
+  line: number
+}
+
+/** 順方向検索: `file` の `line` 行目に対応する PDF 上の矩形（良いものから順に） */
+export function synctexForward(pdf: string, file: string, line: number): Promise<PdfRect[]> {
+  return invoke('synctex_forward', { pdf, file, line })
+}
+
+/** 逆方向検索: PDF 上の位置に対応するソースの位置。`root` はルートファイル */
+export function synctexInverse(
+  pdf: string,
+  root: string,
+  page: number,
+  x: number,
+  y: number,
+): Promise<SourcePos | null> {
+  return invoke('synctex_inverse', { pdf, root, page, x, y })
 }

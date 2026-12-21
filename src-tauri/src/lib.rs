@@ -2,6 +2,9 @@ mod build;
 mod commands;
 mod config;
 mod project;
+mod synctex;
+#[cfg(test)]
+mod testutil;
 
 use std::sync::Arc;
 
@@ -18,6 +21,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::fs::read_dir,
             commands::fs::read_text_file,
+            commands::fs::read_binary_file,
             commands::fs::write_text_file,
             commands::fs::watch_folder,
             commands::build::get_config,
@@ -25,6 +29,9 @@ pub fn run() {
             commands::build::root_candidates,
             commands::build::start_build,
             commands::build::cancel_build,
+            commands::build::pdf_path_for,
+            commands::synctex::synctex_forward,
+            commands::synctex::synctex_inverse,
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

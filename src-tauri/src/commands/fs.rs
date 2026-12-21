@@ -110,6 +110,14 @@ pub async fn read_text_file(path: String) -> Result<TextFile, String> {
     decode_text(&bytes).map_err(|e| format!("{path}: {e}"))
 }
 
+/// バイナリファイル（PDF）を読む。JSON を経由せず ArrayBuffer のまま渡す
+#[tauri::command]
+pub async fn read_binary_file(path: String) -> Result<tauri::ipc::Response, String> {
+    fs::read(&path)
+        .map(tauri::ipc::Response::new)
+        .map_err(|e| format!("ファイルを開けません: {path}: {e}"))
+}
+
 #[tauri::command]
 pub async fn write_text_file(
     path: String,

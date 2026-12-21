@@ -41,6 +41,11 @@ export async function confirmUnsaved(names: string[]): Promise<'save' | 'discard
   return 'cancel'
 }
 
+export interface DocHooks {
+  onChange?: (doc: Doc) => void
+  onCursorLine?: (doc: Doc) => void
+}
+
 /** エディタで開いているファイル1つ */
 export class Doc {
   readonly path: string
@@ -61,14 +66,14 @@ export class Doc {
   /** 表示中ならそのビュー */
   view: EditorView | null = null
   scrollTop = 0
+  /** 次に表示したときに画面の中央へ出す位置（表示していないときに reveal された） */
+  pendingReveal: number | null = null
 
-  /** `onChange` は内容が変わるたびに呼ばれる（自動保存に使う） */
-  constructor(
-    path: string,
-    file: ipc.TextFile,
-    options: EditorOptions = DEFAULT_EDITOR_OPTIONS,
-    onChange: (doc: Doc) => void = () => {},
-  ) {
+  /**
+   * `hooks.onChange` は内容が変わるたびに（自動保存に使う）、
+   * `hooks.onCursorLine` はカーソルのある行が変わるたびに呼ばれる（PDF の追従に使う）
+   */
+  constructor(path: string, file: ipc.TextFile, options: EditorOptions = DEFAULT_EDITOR_OPTIONS, hooks: DocHooks = {}) {
     this.path = path
     this.name = basename(path)
     this.eol = file.eol
@@ -77,14 +82,43 @@ export class Doc {
       file.text,
       [
         EditorView.updateListener.of((update) => {
-          if (!update.docChanged) return
-          this.refreshDirty(update.state)
-          onChange(this)
+          if (update.docChanged) {
+            this.refreshDirty(update.state)
+            hooks.onChange?.(this)
+          }
+          if (update.selectionSet || update.docChanged) {
+            const line = (s: EditorState) => s.doc.lineAt(s.selection.main.head).number
+            if (line(update.state) !== line(update.startState)) hooks.onCursorLine?.(this)
+          }
         }),
       ],
       options,
     )
     this.savedDoc = this.state.doc
+  }
+
+  /** カーソルのある行（1 から） */
+  get cursorLine(): number {
+    const state = this.current
+    return state.doc.lineAt(state.selection.main.head).number
+  }
+
+  /** `line` 行目（1 から）の `column` 文字目（0 から）へカーソルを移し、画面の中央に出す */
+  reveal(line: number, column = 0) {
+    const doc = this.current.doc
+    const target = doc.line(Math.min(Math.max(1, line), doc.lines))
+    const pos = target.from + Math.min(Math.max(0, column), target.length)
+    if (this.view) {
+      this.view.dispatch({
+        selection: { anchor: pos },
+        effects: EditorView.scrollIntoView(pos, { y: 'center' }),
+        userEvent: 'select.reveal',
+      })
+      this.view.focus()
+    } else {
+      this.state = this.state.update({ selection: { anchor: pos } }).state
+      this.pendingReveal = pos
+    }
   }
 
   get current(): EditorState {
@@ -130,6 +164,8 @@ export class Workspace {
 
   /** 保存できたときに呼ばれる（保存時ビルドに使う） */
   onSaved: ((doc: Doc) => void) | null = null
+  /** カーソルのある行が変わったときに呼ばれる（PDF の追従に使う） */
+  onCursorLine: ((doc: Doc) => void) | null = null
   /** 設定ファイルの [editor]。表示に関わるものは、次に開いたファイルから反映される */
   editorOptions: EditorOptions & { autoSave: boolean } = { ...DEFAULT_EDITOR_OPTIONS, autoSave: false }
 
@@ -227,14 +263,22 @@ export class Workspace {
     }
     if (!isEditable(basename(path))) return
     try {
-      const doc = new Doc(path, await ipc.readTextFile(path), this.editorOptions, (d) =>
-        this.#scheduleAutoSave(d),
-      )
+      const doc = new Doc(path, await ipc.readTextFile(path), this.editorOptions, {
+        onChange: (d) => this.#scheduleAutoSave(d),
+        onCursorLine: (d) => this.onCursorLine?.(d),
+      })
       this.docs.push(doc)
       this.activePath = doc.path
     } catch (e) {
       await showError(e)
     }
+  }
+
+  /** ファイルを開き、`line` 行目（1 から）の `column` 文字目（0 から）を表示する（逆方向検索） */
+  async reveal(path: string, line: number, column = 0) {
+    await this.openFile(path)
+    const doc = this.findDoc(path)
+    if (doc && doc.path === this.activePath) doc.reveal(line, column)
   }
 
   /** 保存する。成功したら true */

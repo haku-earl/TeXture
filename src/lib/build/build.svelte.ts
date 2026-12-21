@@ -28,6 +28,18 @@ const REASON_TEXT: Record<ipc.RootReason, string> = {
   remembered: '以前に選んだファイル',
 }
 
+export interface BuildControllerOptions {
+  /** ビルドに失敗したとき */
+  onFailure: () => void
+  /** 設定ファイルを読むたび（設定はビルドのたびに読み直すので、エディタの設定もそこで反映する） */
+  onConfig: (loaded: ipc.LoadedConfig) => void
+  /** ビルドが終わったとき（中止を含む）。`root` はビルドしたルートファイル */
+  onFinished: (e: ipc.BuildFinished, root: string) => void
+}
+
+/** ルートファイルが決まった（理由付き）か、決まらなかった理由 */
+type Found = { path: string; reason: string } | { error: string }
+
 interface Picking {
   candidates: string[]
   resolve: (path: string | null) => void
@@ -47,8 +59,7 @@ export class BuildController {
   picking = $state.raw<Picking | null>(null)
 
   readonly #ws: Workspace
-  readonly #onFailure: () => void
-  readonly #onConfig: (loaded: ipc.LoadedConfig) => void
+  readonly #options: BuildControllerOptions
   #saveTimer: ReturnType<typeof setTimeout> | undefined
   #savedPath: string | null = null
   /** 手動ビルドの前の保存中（その保存ではビルドを予約しない） */
@@ -56,17 +67,9 @@ export class BuildController {
   /** ビルド開始前に出すメッセージ（ルートファイルの理由など）。build-started で表示する */
   #pendingInfo: string[] = []
 
-  /**
-   * `onFailure` はビルドに失敗したとき、`onConfig` は設定ファイルを読むたびに呼ばれる
-   * （設定はビルドのたびに読み直すので、エディタの設定もそこで反映する）
-   */
-  constructor(
-    ws: Workspace,
-    options: { onFailure: () => void; onConfig: (loaded: ipc.LoadedConfig) => void },
-  ) {
+  constructor(ws: Workspace, options: BuildControllerOptions) {
     this.#ws = ws
-    this.#onFailure = options.onFailure
-    this.#onConfig = options.onConfig
+    this.#options = options
   }
 
   get running(): boolean {
@@ -88,7 +91,7 @@ export class BuildController {
     const loaded = await ipc.getConfig()
     this.recipes = loaded.recipes.map((r) => r.name)
     if (this.recipe !== null && !this.recipes.includes(this.recipe)) this.recipe = null
-    this.#onConfig(loaded)
+    this.#options.onConfig(loaded)
     return loaded
   }
 
@@ -140,32 +143,51 @@ export class BuildController {
     picking?.resolve(path)
   }
 
+  /**
+   * `active` のルートファイルを決める（SyncTeX で使う）。決まらなければ理由を投げる。
+   * `prompt` が false なら、選んでもらう必要があるときは null（ダイアログを出さない）。選ぶのをやめたときも null
+   */
+  async findRoot(active: string, prompt: boolean): Promise<string | null> {
+    const folder = this.#ws.root
+    if (!folder) return null
+    const found = await this.#findRoot(active, folder, prompt)
+    if (found && 'error' in found) throw new Error(found.error)
+    return found?.path ?? null
+  }
+
+  /** ビルドするルートファイルを決める。決まらなければビルドログに理由を出して null */
   async #resolveRoot(active: string | null, folder: string): Promise<string | null> {
-    const key = ROOT_KEY_PREFIX + pathKey(folder)
-    let resolution: ipc.RootResolution
+    let found: Found | null
     try {
-      resolution = await ipc.resolveRoot(active, folder, localStorage.getItem(key))
+      found = await this.#findRoot(active, folder, true)
     } catch (e) {
-      this.#fail(String(e))
+      found = { error: String(e) }
+    }
+    if (!found) return null
+    if ('error' in found) {
+      this.#fail(found.error)
       return null
     }
+    this.#pendingInfo = [`ルートファイル: ${relativeTo(found.path, folder)}（${found.reason}）`]
+    return found.path
+  }
+
+  async #findRoot(active: string | null, folder: string, prompt: boolean): Promise<Found | null> {
+    const key = ROOT_KEY_PREFIX + pathKey(folder)
+    const resolution = await ipc.resolveRoot(active, folder, localStorage.getItem(key))
     switch (resolution.kind) {
       case 'found':
-        this.#pendingInfo = [
-          `ルートファイル: ${relativeTo(resolution.path, folder)}（${REASON_TEXT[resolution.reason]}）`,
-        ]
-        return resolution.path
+        return { path: resolution.path, reason: REASON_TEXT[resolution.reason] }
       case 'error':
-        this.#fail(resolution.message)
-        return null
+        return { error: resolution.message }
       case 'choose': {
+        if (!prompt) return null
         const chosen = await new Promise<string | null>((resolve) => {
           this.picking = { candidates: resolution.candidates, resolve }
         })
         if (!chosen) return null
         localStorage.setItem(key, chosen)
-        this.#pendingInfo = [`ルートファイル: ${relativeTo(chosen, folder)}（選んだファイル。このフォルダについて記憶します）`]
-        return chosen
+        return { path: chosen, reason: '選んだファイル。このフォルダについて記憶します' }
       }
     }
   }
@@ -176,7 +198,7 @@ export class BuildController {
     this.result = null
     this.phase = 'error'
     this.log = [{ stream: 'info', text: `✖ ${message}` }]
-    this.#onFailure()
+    this.#options.onFailure()
   }
 
   #handleStarted(e: ipc.BuildStarted) {
@@ -201,6 +223,7 @@ export class BuildController {
     this.result = e
     this.phase = e.status
     this.log = this.log.concat({ stream: 'info', text: finishedSummary(e) })
-    if (e.status === 'failure' || e.status === 'error') this.#onFailure()
+    if (e.status === 'failure' || e.status === 'error') this.#options.onFailure()
+    this.#options.onFinished(e, this.current.root)
   }
 }

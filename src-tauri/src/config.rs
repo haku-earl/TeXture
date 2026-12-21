@@ -16,6 +16,7 @@ pub const FILE_NAME: &str = "config.toml";
 pub struct Config {
     pub build: BuildConfig,
     pub editor: EditorConfig,
+    pub pdf: PdfConfig,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -48,6 +49,13 @@ pub struct EditorConfig {
     pub auto_save: bool,
     /// 全角スペースと行末空白を表示する
     pub show_whitespace: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PdfConfig {
+    /// エディタのカーソルが動いたら、PDF の対応する位置を表示する（順方向検索）
+    pub sync_on_cursor: bool,
 }
 
 impl Default for BuildConfig {
@@ -186,6 +194,10 @@ pub const TEMPLATE: &str = r#"# TeXture の設定ファイル
 
 # 全角スペースと行末空白を表示する
 # show_whitespace = true
+
+[pdf]
+# エディタのカーソルを動かすたびに、PDF の対応する位置を表示する（Ctrl+Alt+J を押さなくても順方向検索する）
+# sync_on_cursor = false
 "#;
 
 pub fn parse(text: &str) -> Result<Config, String> {
@@ -265,9 +277,13 @@ auxdir = "out"
 
 [editor]
 auto_save = true
+
+[pdf]
+sync_on_cursor = true
 "#,
         )
         .unwrap();
+        assert!(c.pdf.sync_on_cursor);
         assert!(!c.build.on_save);
         assert_eq!(c.build.outdir, "%DOCFILE%_pdf");
         assert_eq!(c.build.auxdir, "out");

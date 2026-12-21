@@ -1,4 +1,4 @@
-<!-- 上部ツールバー（SPEC.md §3）。SyncTeX は P3、TikZ パネルは P7 で中身を作る。 -->
+<!-- 上部ツールバー（SPEC.md §3）。TikZ パネルは P7 で中身を作る。 -->
 <script lang="ts">
   import type { BuildController } from '../build/build.svelte'
   import { formatDuration } from '../build/logText'
@@ -8,13 +8,17 @@
     build: BuildController
     /** フォルダを開いているか（ビルドできるか） */
     canBuild: boolean
+    /** ファイルを開いているか（順方向検索できるか） */
+    canSync: boolean
+    /** 「SyncTeX →」が押されたとき */
+    onsync: () => void
     /** 「TikZパネル」ボタンが押されたとき */
     onshowtikz: () => void
     /** 状態の表示が押されたとき（ビルドログを表示する） */
     onshowlog: () => void
   }
 
-  let { build, canBuild, onshowtikz, onshowlog }: Props = $props()
+  let { build, canBuild, canSync, onsync, onshowtikz, onshowlog }: Props = $props()
 
   const status = $derived.by(() => {
     const root = build.current ? basename(build.current.root) : ''
@@ -68,7 +72,9 @@
     </button>
   {/if}
   <span class="sep" aria-hidden="true"></span>
-  <button type="button" disabled title="ソースの位置を PDF で表示 (Ctrl+Alt+J)">SyncTeX →</button>
+  <button type="button" disabled={!canSync} title="カーソルの行を PDF で表示 (Ctrl+Alt+J)" onclick={onsync}
+    >SyncTeX →</button
+  >
   <button type="button" title="TikZ プレビューを表示" onclick={onshowtikz}>TikZパネル</button>
 </header>
 

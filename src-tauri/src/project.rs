@@ -170,7 +170,7 @@ fn read_lossy(path: &Path) -> Option<String> {
 }
 
 /// `.` と `..` を取り除く（ファイルシステムには問い合わせない）
-fn normalize(path: &Path) -> PathBuf {
+pub fn normalize(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for c in path.components() {
         match c {
