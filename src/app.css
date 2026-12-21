@@ -12,7 +12,12 @@
   --accent: #4f8cff;
 
   --font-ui: 'Yu Gothic UI', 'Meiryo UI', system-ui, sans-serif;
-  --font-mono: 'HackGen Console NF', 'BIZ UDGothic', Consolas, monospace;
+  /*
+   * 既定は HackGen（SPEC.md §4.10）。無い環境では英数字を欧文の等幅フォントで描き、和文だけを
+   * BIZ UDゴシックに任せる。和文フォントを先にすると \ が ¥ の形で表示されてしまうため。
+   */
+  --font-mono: 'HackGen Console NF', 'HackGen Console', 'Cascadia Mono', Consolas, 'BIZ UDGothic',
+    monospace;
 
   font-family: var(--font-ui);
   font-size: 13px;

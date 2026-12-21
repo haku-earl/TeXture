@@ -3,7 +3,12 @@
   ツールバー / [ファイルツリー | エディタ | PDF・TikZ] / 問題パネル・ビルドログ
 -->
 <script lang="ts">
-  import { untrack } from 'svelte'
+  import { getCurrentWindow } from '@tauri-apps/api/window'
+  import { onMount, untrack } from 'svelte'
+  import Editor from './lib/editor/Editor.svelte'
+  import EditorTabs from './lib/editor/EditorTabs.svelte'
+  import FileTree from './lib/files/FileTree.svelte'
+  import { onFsChange } from './lib/ipc'
   import PaneTabs from './lib/layout/PaneTabs.svelte'
   import Splitter from './lib/layout/Splitter.svelte'
   import Toolbar from './lib/layout/Toolbar.svelte'
@@ -15,6 +20,53 @@
     SPLITTER_SIZE,
     type PaneLayout,
   } from './lib/layout/panes'
+  import { confirmUnsaved, Workspace } from './lib/workspace.svelte'
+
+  const ws = new Workspace()
+  const appWindow = getCurrentWindow()
+
+  // 起動時に一度だけ: 前回のフォルダを開き直し、ファイルの変更監視とウィンドウを閉じる前の確認を登録する
+  // （$effect にすると、中で読んだ状態が変わるたびに再実行されてしまう）
+  onMount(() => {
+    ws.restoreLastFolder()
+    const unlistenFs = onFsChange((change) => ws.handleFsChange(change))
+    const unlistenClose = appWindow.onCloseRequested(async (event) => {
+      const dirty = ws.docs.filter((d) => d.dirty)
+      if (dirty.length === 0) return
+      const answer = await confirmUnsaved(dirty.map((d) => d.name))
+      if (answer === 'cancel' || (answer === 'save' && !(await ws.saveAll(dirty)))) {
+        event.preventDefault()
+      }
+    })
+    return () => {
+      unlistenFs.then((f) => f())
+      unlistenClose.then((f) => f())
+    }
+  })
+
+  // ウィンドウのタイトル: 「● ファイル名 — フォルダ名 — TeXture」
+  $effect(() => {
+    const parts = [ws.active ? `${ws.active.dirty ? '● ' : ''}${ws.active.name}` : '', ws.rootName, 'TeXture']
+    appWindow.setTitle(parts.filter(Boolean).join(' — '))
+  })
+
+  function handleKeydown(e: KeyboardEvent) {
+    if (e.isComposing) return
+    const key = e.key.toLowerCase()
+    // F5 / Ctrl+R はページの再読込になり、未保存の変更が確認なしに失われるので無効にする
+    if (key === 'f5' || (e.ctrlKey && key === 'r')) {
+      e.preventDefault()
+      return
+    }
+    if (!e.ctrlKey || e.altKey || e.shiftKey) return
+    if (key === 's') {
+      e.preventDefault()
+      ws.save()
+    } else if (key === 'w') {
+      e.preventDefault()
+      if (ws.active) ws.close(ws.active)
+    }
+  }
 
   let layout = $state<PaneLayout>({ ...DEFAULT_LAYOUT })
   // ツールバーを除いた作業領域の大きさ
@@ -46,6 +98,8 @@
   }
 </script>
 
+<svelte:window onkeydown={handleKeydown} />
+
 <div class="app">
   <Toolbar onshowtikz={() => (rightTab = 'tikz')} />
 
@@ -69,7 +123,7 @@
       >
         {#snippet children(tab)}
           {#if tab === 'files'}
-            <p class="placeholder">フォルダが開かれていません</p>
+            <FileTree {ws} />
           {:else}
             <p class="placeholder">見出しはありません</p>
           {/if}
@@ -85,7 +139,17 @@
       />
 
       <main class="editor">
-        <p class="placeholder">ファイルが開かれていません</p>
+        {#if ws.docs.length > 0}
+          <EditorTabs {ws} />
+        {/if}
+        <div class="editor-body">
+          <Editor doc={ws.active} />
+          {#if !ws.active}
+            <p class="placeholder">
+              {ws.root ? '左のファイルツリーから .tex ファイルを開いてください' : 'ファイルが開かれていません'}
+            </p>
+          {/if}
+        </div>
       </main>
 
       <Splitter
@@ -160,9 +224,14 @@
     min-height: 0;
   }
   .editor {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     min-height: 0;
-    overflow: auto;
     background: var(--bg);
+  }
+  .editor-body {
+    flex: 1;
+    min-height: 0;
   }
 </style>

@@ -1,0 +1,99 @@
+// エディタのダークテーマ。色は app.css の CSS 変数に合わせる。ライトテーマは P9。
+
+import { EditorView } from '@codemirror/view'
+
+const selection = '#264f78'
+
+export const editorTheme = EditorView.theme(
+  {
+    '&': {
+      height: '100%',
+      color: 'var(--fg)',
+      backgroundColor: 'var(--bg)',
+      fontSize: '14px',
+    },
+    '.cm-scroller': {
+      fontFamily: 'var(--font-mono)',
+      lineHeight: '1.6',
+    },
+    '.cm-content': {
+      caretColor: '#e6e6e6',
+    },
+    '.cm-cursor, .cm-dropCursor': {
+      borderLeftColor: '#e6e6e6',
+    },
+    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection':
+      { backgroundColor: selection },
+    '.cm-activeLine': {
+      backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    },
+    '.cm-selectionMatch': {
+      backgroundColor: 'rgba(122, 162, 247, 0.18)',
+    },
+    '.cm-gutters': {
+      backgroundColor: 'var(--bg)',
+      color: 'var(--fg-muted)',
+      border: 'none',
+    },
+    '.cm-activeLineGutter': {
+      backgroundColor: 'transparent',
+      color: 'var(--fg)',
+    },
+    '.cm-foldGutter .cm-gutterElement': {
+      cursor: 'pointer',
+    },
+    '.cm-foldPlaceholder': {
+      backgroundColor: 'var(--bg-hover)',
+      border: '1px solid var(--border)',
+      color: 'var(--fg-muted)',
+    },
+    '&.cm-focused .cm-matchingBracket': {
+      backgroundColor: 'rgba(122, 162, 247, 0.25)',
+      outline: '1px solid rgba(122, 162, 247, 0.6)',
+    },
+    '&.cm-focused .cm-nonmatchingBracket': {
+      backgroundColor: 'rgba(247, 118, 142, 0.3)',
+    },
+    '.cm-searchMatch': {
+      backgroundColor: 'rgba(224, 175, 104, 0.25)',
+      outline: '1px solid rgba(224, 175, 104, 0.5)',
+    },
+    '.cm-searchMatch.cm-searchMatch-selected': {
+      backgroundColor: 'rgba(224, 175, 104, 0.5)',
+    },
+    '.cm-panels': {
+      backgroundColor: 'var(--bg-toolbar)',
+      color: 'var(--fg)',
+    },
+    '.cm-panels.cm-panels-bottom': {
+      borderTop: '1px solid var(--border)',
+    },
+    '.cm-panel input, .cm-panel button': {
+      fontFamily: 'var(--font-ui)',
+    },
+    '.cm-textfield': {
+      backgroundColor: 'var(--bg)',
+      color: 'var(--fg)',
+      border: '1px solid var(--border)',
+    },
+    '.cm-button': {
+      backgroundImage: 'none',
+      backgroundColor: 'var(--bg-pane)',
+      color: 'var(--fg)',
+      border: '1px solid var(--border)',
+      borderRadius: '3px',
+    },
+    '.cm-button:hover': {
+      backgroundColor: 'var(--bg-hover)',
+    },
+    '.cm-panel label': {
+      color: 'var(--fg-muted)',
+    },
+    '.cm-tooltip': {
+      backgroundColor: 'var(--bg-toolbar)',
+      color: 'var(--fg)',
+      border: '1px solid var(--border)',
+    },
+  },
+  { dark: true },
+)
