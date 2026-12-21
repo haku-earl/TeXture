@@ -4,11 +4,15 @@
 -->
 <script lang="ts">
   import { getCurrentWindow } from '@tauri-apps/api/window'
+  import { message } from '@tauri-apps/plugin-dialog'
   import { onMount, untrack } from 'svelte'
+  import { BuildController } from './lib/build/build.svelte'
+  import BuildLog from './lib/build/BuildLog.svelte'
+  import RootPicker from './lib/build/RootPicker.svelte'
   import Editor from './lib/editor/Editor.svelte'
   import EditorTabs from './lib/editor/EditorTabs.svelte'
   import FileTree from './lib/files/FileTree.svelte'
-  import { onFsChange } from './lib/ipc'
+  import { onFsChange, type LoadedConfig } from './lib/ipc'
   import PaneTabs from './lib/layout/PaneTabs.svelte'
   import Splitter from './lib/layout/Splitter.svelte'
   import Toolbar from './lib/layout/Toolbar.svelte'
@@ -24,11 +28,38 @@
 
   const ws = new Workspace()
   const appWindow = getCurrentWindow()
+  /** 前回知らせた設定ファイルの誤り（同じ誤りを何度も知らせない） */
+  let reportedConfigError: string | null = null
+
+  /** 設定ファイルを読んだら、エディタの設定を反映する。読めなければ一度だけ知らせる */
+  function applyConfig(loaded: LoadedConfig) {
+    ws.editorOptions = {
+      autoSave: loaded.config.editor.auto_save,
+      showWhitespace: loaded.config.editor.show_whitespace,
+    }
+    if (loaded.error && loaded.error !== reportedConfigError) {
+      message(loaded.error, { title: 'TeXture', kind: 'warning' })
+    }
+    reportedConfigError = loaded.error
+  }
+
+  // ビルドに失敗したら、下部パネルをビルドログに切り替える（問題パネルは P4 で作る）
+  const build = new BuildController(ws, { onFailure: () => (bottomTab = 'log'), onConfig: applyConfig })
+  ws.onSaved = (doc) => build.handleSaved(doc)
+
+  /** 設定ファイルを読み直す（起動時と、ウィンドウに戻ってきたとき） */
+  function reloadConfig() {
+    build.loadConfig().catch((e) => message(String(e), { title: 'TeXture', kind: 'error' }))
+  }
 
   // 起動時に一度だけ: 前回のフォルダを開き直し、ファイルの変更監視とウィンドウを閉じる前の確認を登録する
   // （$effect にすると、中で読んだ状態が変わるたびに再実行されてしまう）
   onMount(() => {
+    reloadConfig()
+    // 設定ファイルを別のエディタで直して戻ってきたときに反映する
+    window.addEventListener('focus', reloadConfig)
     ws.restoreLastFolder()
+    const stopBuildEvents = build.listen()
     const unlistenFs = onFsChange((change) => ws.handleFsChange(change))
     const unlistenClose = appWindow.onCloseRequested(async (event) => {
       const dirty = ws.docs.filter((d) => d.dirty)
@@ -39,6 +70,8 @@
       }
     })
     return () => {
+      window.removeEventListener('focus', reloadConfig)
+      stopBuildEvents()
       unlistenFs.then((f) => f())
       unlistenClose.then((f) => f())
     }
@@ -56,6 +89,12 @@
     // F5 / Ctrl+R はページの再読込になり、未保存の変更が確認なしに失われるので無効にする
     if (key === 'f5' || (e.ctrlKey && key === 'r')) {
       e.preventDefault()
+      return
+    }
+    // Ctrl+Alt+B: ビルド（キー配列に左右されないよう物理キーで判定する）
+    if (e.ctrlKey && e.altKey && !e.shiftKey && e.code === 'KeyB') {
+      e.preventDefault()
+      build.buildManually()
       return
     }
     if (!e.ctrlKey || e.altKey || e.shiftKey) return
@@ -101,7 +140,12 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <div class="app">
-  <Toolbar onshowtikz={() => (rightTab = 'tikz')} />
+  <Toolbar
+    {build}
+    canBuild={ws.root !== null}
+    onshowtikz={() => (rightTab = 'tikz')}
+    onshowlog={() => (bottomTab = 'log')}
+  />
 
   <div
     class="workspace"
@@ -200,12 +244,16 @@
         {#if tab === 'problems'}
           <p class="placeholder">問題はありません</p>
         {:else}
-          <p class="placeholder">ビルドログはまだありません</p>
+          <BuildLog {build} />
         {/if}
       {/snippet}
     </PaneTabs>
   </div>
 </div>
+
+{#if ws.root}
+  <RootPicker {build} folder={ws.root} />
+{/if}
 
 <style>
   .app {

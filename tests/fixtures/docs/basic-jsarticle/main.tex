@@ -1,0 +1,47 @@
+\documentclass[uplatex,dvipdfmx]{jsarticle}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{tikz}
+
+\title{基本の文書}
+\author{TeXture}
+\date{2026年12月21日}
+
+\begin{document}
+\maketitle
+
+\section{数式}
+インライン数式 $E = mc^2$ と、別行立て数式:
+\begin{align}
+  f(x) &= \int_0^x e^{-t^2}\,dt \label{eq:gauss} \\
+  g(x) &= \frac{\sin x}{x}
+\end{align}
+式~\eqref{eq:gauss} を参照する。
+
+\section{図}
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \draw[->] (0,0) -- (3,0) node[right] {$x$};
+    \draw[->] (0,0) -- (0,2) node[above] {$y$};
+    \draw[thick] (0,0) -- (2.5,1.5);
+  \end{tikzpicture}
+  \caption{直線}\label{fig:line}
+\end{figure}
+図~\ref{fig:line} に直線を示す。
+
+\section{表}
+\begin{table}[htbp]
+  \centering
+  \caption{測定値}
+  \begin{tabular}{lrr}
+    \hline
+    項目 & 値 & 単位 \\
+    \hline
+    長さ & 12.5 & mm \\
+    重さ & 3.2 & g \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\end{document}

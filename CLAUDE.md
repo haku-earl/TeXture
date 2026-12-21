@@ -26,6 +26,7 @@ npm run tauri build      # インストーラのビルド
 npm run check            # 型チェック (svelte-check + tsc)
 npm run test             # フロントエンドのテスト (vitest run)。監視モードは npm run test:watch
 cargo test --manifest-path src-tauri/Cargo.toml   # Rust のテスト
+cargo test --manifest-path src-tauri/Cargo.toml -- --ignored   # TeX Live で実際にビルドする結合テスト（CI では実行しない）
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo fmt --manifest-path src-tauri/Cargo.toml    # Rust の整形（CI は --check で検査）
 ```

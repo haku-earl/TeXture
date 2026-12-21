@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { basename, dirname, isEditable, pathKey, samePath } from './paths'
+import { basename, dirname, isEditable, pathKey, relativeTo, samePath } from './paths'
 
 describe('basename', () => {
   it('Windows のパス', () => {
@@ -61,5 +61,20 @@ describe('isEditable', () => {
     for (const name of ['main.pdf', 'main.log', 'fig.png', 'main.synctex.gz', 'tex']) {
       expect(isEditable(name)).toBe(false)
     }
+  })
+})
+
+describe('relativeTo', () => {
+  it('フォルダの中なら相対パス', () => {
+    expect(relativeTo('C:\\文書\\レポート\\章\\第1章.tex', 'C:\\文書\\レポート')).toBe('章\\第1章.tex')
+    expect(relativeTo('c:/文書/レポート/main.tex', 'C:\\文書\\レポート\\')).toBe('main.tex')
+    expect(relativeTo('/home/u/doc/main.tex', '/home/u/doc')).toBe('main.tex')
+  })
+  it('ドライブ直下のフォルダ', () => {
+    expect(relativeTo('G:\\main.tex', 'G:\\')).toBe('main.tex')
+  })
+  it('フォルダの外ならそのまま', () => {
+    expect(relativeTo('C:\\文書\\別\\main.tex', 'C:\\文書\\レポート')).toBe('C:\\文書\\別\\main.tex')
+    expect(relativeTo('C:\\文書\\レポート2\\main.tex', 'C:\\文書\\レポート')).toBe('C:\\文書\\レポート2\\main.tex')
   })
 })

@@ -4,7 +4,7 @@ import { EditorState, Text, Transaction } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { ask, message, open } from '@tauri-apps/plugin-dialog'
 import { SvelteMap, SvelteSet } from 'svelte/reactivity'
-import { createEditorState } from './editor/setup'
+import { createEditorState, DEFAULT_EDITOR_OPTIONS, type EditorOptions } from './editor/setup'
 import { minimalReplace } from './editor/textDiff'
 import { decideExternalChange } from './externalChange'
 import * as ipc from './ipc'
@@ -13,6 +13,8 @@ import { basename, dirname, isEditable, pathKey } from './paths'
 const LAST_FOLDER_KEY = 'texture.lastFolder'
 /** 外部変更の通知をまとめる待ち時間 [ms]（保存時に複数のイベントが来るため） */
 const CHANGE_DEBOUNCE = 150
+/** 自動保存: 入力が止まってから保存するまでの時間 [ms] */
+const AUTO_SAVE_DELAY = 1000
 
 const APP_TITLE = 'TeXture'
 
@@ -60,16 +62,28 @@ export class Doc {
   view: EditorView | null = null
   scrollTop = 0
 
-  constructor(path: string, file: ipc.TextFile) {
+  /** `onChange` は内容が変わるたびに呼ばれる（自動保存に使う） */
+  constructor(
+    path: string,
+    file: ipc.TextFile,
+    options: EditorOptions = DEFAULT_EDITOR_OPTIONS,
+    onChange: (doc: Doc) => void = () => {},
+  ) {
     this.path = path
     this.name = basename(path)
     this.eol = file.eol
     this.bom = file.bom
-    this.state = createEditorState(file.text, [
-      EditorView.updateListener.of((update) => {
-        if (update.docChanged) this.refreshDirty(update.state)
-      }),
-    ])
+    this.state = createEditorState(
+      file.text,
+      [
+        EditorView.updateListener.of((update) => {
+          if (!update.docChanged) return
+          this.refreshDirty(update.state)
+          onChange(this)
+        }),
+      ],
+      options,
+    )
     this.savedDoc = this.state.doc
   }
 
@@ -114,8 +128,14 @@ export class Workspace {
   /** 展開しているフォルダ */
   expanded = new SvelteSet<string>()
 
+  /** 保存できたときに呼ばれる（保存時ビルドに使う） */
+  onSaved: ((doc: Doc) => void) | null = null
+  /** 設定ファイルの [editor]。表示に関わるものは、次に開いたファイルから反映される */
+  editorOptions: EditorOptions & { autoSave: boolean } = { ...DEFAULT_EDITOR_OPTIONS, autoSave: false }
+
   #reloadTimers = new Map<string, ReturnType<typeof setTimeout>>()
   #reconcileTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  #autoSaveTimers = new Map<Doc, ReturnType<typeof setTimeout>>()
   /** 外部変更の確認ダイアログを出しているファイル */
   #prompting = new Set<string>()
 
@@ -207,7 +227,9 @@ export class Workspace {
     }
     if (!isEditable(basename(path))) return
     try {
-      const doc = new Doc(path, await ipc.readTextFile(path))
+      const doc = new Doc(path, await ipc.readTextFile(path), this.editorOptions, (d) =>
+        this.#scheduleAutoSave(d),
+      )
       this.docs.push(doc)
       this.activePath = doc.path
     } catch (e) {
@@ -224,6 +246,7 @@ export class Workspace {
     try {
       await ipc.writeTextFile(doc.path, text, doc.eol, doc.bom)
       doc.markSaved(content)
+      this.onSaved?.(doc)
       return true
     } catch (e) {
       await showError(e)
@@ -231,6 +254,21 @@ export class Workspace {
     } finally {
       doc.savingText = null
     }
+  }
+
+  /** 自動保存が有効なら、入力が止まってから保存する（IME で変換中のあいだは待つ） */
+  #scheduleAutoSave(doc: Doc) {
+    if (!this.editorOptions.autoSave) return
+    clearTimeout(this.#autoSaveTimers.get(doc))
+    this.#autoSaveTimers.set(
+      doc,
+      setTimeout(() => {
+        this.#autoSaveTimers.delete(doc)
+        if (!this.docs.includes(doc) || !doc.dirty) return
+        if (doc.view?.composing) this.#scheduleAutoSave(doc)
+        else this.save(doc)
+      }, AUTO_SAVE_DELAY),
+    )
   }
 
   async saveAll(docs: Doc[] = this.docs): Promise<boolean> {

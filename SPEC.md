@@ -15,7 +15,7 @@
 |---|---|
 | OS | Windows 11（将来 macOS / Linux も視野、ただし初期は Windows のみで検証） |
 | TeX | TeX Live（`uplatex`, `dvipdfmx`, `latexmk`, `synctex`, `dvisvgm`, `pbibtex`, `mendex` がPATH上にある前提） |
-| 既存ビルド | `latexmk` 経由で `uplatex → dvipdfmx`、`pbibtex`・`mendex` 使用、出力先は `out/` |
+| 既存ビルド | `latexmk` 経由で `uplatex → dvipdfmx`、`pbibtex`・`mendex` 使用（`.latexmkrc` は使わず、VSCode の設定から `-e` で指定）。中間ファイル（`.aux` `.log` など）は `out/`、PDF・DVI・SyncTeX は `<文書名>_pdf/` |
 | 文書クラス | `jsarticle` / `jsbook` / `jarticle` が中心。XeLaTeX を使う文書もある |
 | よく使うパッケージ | `tcolorbox`（自作環境 notice / proof / example / training）、`tikz`（`arrows.meta`、一点鎖線などの製図）、`hyperref` |
 
@@ -70,23 +70,31 @@
 - 自動保存（既定 OFF、設定で有効化）。
 
 ### 4.2 ビルド
-- 既定レシピ（設定で変更可能）:
+- 既定レシピ（設定で変更可能。ルートファイルのフォルダで実行する）:
   ```
-  latexmk -pdfdvi -synctex=1 -interaction=nonstopmode -file-line-error -outdir=out <root>.tex
+  latexmk -f -pdfdvi -e "$latex='uplatex'" -e "$dvipdf='dvipdfmx %O -o %D %S'"
+          -e "$bibtex='pbibtex %O %S'" -e "$makeindex='mendex %O -o %D %S'"
+          -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error
+          [-emulate-aux-dir -auxdir=<中間ファイルの出力先>] [-outdir=<出力先>] <root>.tex
   ```
-  - プロジェクトに `.latexmkrc` があれば **それを優先**し、上記の `-pdfdvi` 等を付けない（既存設定を壊さない）。その場合も `-synctex=1` と `-interaction=nonstopmode` を付与できるか確認し、できなければ設定で制御。
+  - latexmk の既定は `latex`（pdfTeX）・`dvipdf`・`bibtex`・`makeindex` なので、`-e` で upLaTeX 系を指定する（指定しないと jsarticle はビルドできない）。
+  - `-f` はエラーがあっても PDF まで作る（VSCode の設定と同じ）。
+  - `-shell-escape` を付ける（VSCode の設定と同じ。文書から外部コマンドを実行できるので、他人の文書をビルドするときは注意）。
+  - 出力先は設定 `outdir`（PDF・DVI・SyncTeX）と `auxdir`（`.aux` `.log` などの中間ファイル）で自分で決める。**未設定ならルートファイルと同じフォルダ**（latexmk の既定）。
+    未設定の項目に対応する引数（`-outdir=` など）は付けない。VSCode と同じ配置にするには `outdir = "%DOCFILE%_pdf"`、`auxdir = "out"`。
+  - プロジェクトに `.latexmkrc` があれば **それを優先**し、上記の `-f -pdfdvi -e ... -auxdir -outdir` を付けず `-synctex=1 -interaction=nonstopmode -file-line-error` だけを付ける（設定 `latexmkrc_command` で変更可）。latexmk はこれらを rc の `$latex` 等の `%O` の位置に挿入するので、rc でエンジンを定義していても有効。出力先は `latexmk -dir-report-only` で問い合わせる。
 - レシピは複数登録可能（例: upLaTeX / XeLaTeX / LuaLaTeX）。マジックコメント `% !TEX program = xelatex` で切替。
 - 保存時ビルド（既定 ON）、`Ctrl+Alt+B` で手動ビルド、実行中ビルドは新しいビルド要求で**キャンセルして再実行**。
 - stdout/stderr を Tauri イベントでフロントへ逐次送信し、ビルドログペインに表示。
 - 完了後: ログ解析（§4.6）→ PDF 再読込（§4.3）。
 
 ### 4.3 PDFプレビュー + SyncTeX
-- `out/<root>.pdf` を PDF.js で表示。再ビルド後は**スクロール位置とズームを保持**して再読込。
+- 出力先（既定はルートファイルと同じフォルダ）の `<root>.pdf` を PDF.js で表示。再ビルド後は**スクロール位置とズームを保持**して再読込。
 - **順方向検索**（ソース → PDF）: `Ctrl+Alt+J` または設定で「カーソル移動に追従」。
-  - `synctex view -i <line>:<col>:<file> -o <pdf> -d out` を実行し、出力の `Page:` `x:` `y:` `h:` `v:` `W:` `H:` を解析。
+  - `synctex view -i <line>:<col>:<file> -o <pdf> -d <出力先>` を実行し、出力の `Page:` `x:` `y:` `h:` `v:` `W:` `H:` を解析。
   - 該当位置へスクロールし、矩形を半透明でハイライト（1.5秒でフェードアウト）。
 - **逆方向検索**（PDF → ソース）: PDF 上で `Ctrl+クリック`。
-  - クリック座標を PDF 座標（pt、左上原点）へ変換し `synctex edit -o <page>:<x>:<y>:<pdf> -d out` を実行、`Input:` `Line:` を解析してエディタでジャンプ。
+  - クリック座標を PDF 座標（pt、左上原点）へ変換し `synctex edit -o <page>:<x>:<y>:<pdf> -d <出力先>` を実行、`Input:` `Line:` を解析してエディタでジャンプ。
 - 座標変換（PDF.js ビューポート座標 ↔ synctex 座標）は純関数として切り出し、ユニットテストを書く。
 - 注意: `-outdir` 使用時の `.synctex.gz` の場所、Windows のパス区切り、日本語を含むパスで動作することを fixtures で確認する。
 
@@ -275,15 +283,26 @@ TikZ パネル（PDFビューアとタブ切替）で以下を提供する。
 [build]
 on_save = true
 default_recipe = "uplatex"
-outdir = "out"
+# 出力先（ルートファイルのフォルダからの相対。%DOCFILE% は拡張子を除いたファイル名）。
+# 空ならルートファイルと同じフォルダ。空の項目を含む引数（"-outdir=%OUTDIR%" など）はコマンドから省く
+# 既定はどちらも空。下は VSCode と同じ配置にする場合の例
+outdir = "%DOCFILE%_pdf"   # PDF・DVI・SyncTeX
+auxdir = "out"             # 中間ファイル（.aux .log など）
+# プロジェクトに .latexmkrc があるときのコマンド（レシピの代わりに使う）
+latexmkrc_command = ["latexmk", "-synctex=1", "-interaction=nonstopmode", "-file-line-error", "%DOC%"]
 
 [[build.recipe]]
 name = "uplatex"
-command = ["latexmk", "-pdfdvi", "-synctex=1", "-interaction=nonstopmode", "-file-line-error", "-outdir=%OUTDIR%", "%DOC%"]
+command = ["latexmk", "-f", "-pdfdvi",
+           "-e", "$latex='uplatex'", "-e", "$dvipdf='dvipdfmx %O -o %D %S'",
+           "-e", "$bibtex='pbibtex %O %S'", "-e", "$makeindex='mendex %O -o %D %S'",
+           "-shell-escape", "-synctex=1", "-interaction=nonstopmode", "-file-line-error",
+           "-emulate-aux-dir", "-auxdir=%AUXDIR%", "-outdir=%OUTDIR%", "%DOC%"]
 
 [[build.recipe]]
 name = "xelatex"
-command = ["latexmk", "-xelatex", "-synctex=1", "-interaction=nonstopmode", "-file-line-error", "-outdir=%OUTDIR%", "%DOC%"]
+command = ["latexmk", "-f", "-xelatex", "-shell-escape", "-synctex=1", "-interaction=nonstopmode", "-file-line-error",
+           "-emulate-aux-dir", "-auxdir=%AUXDIR%", "-outdir=%OUTDIR%", "%DOC%"]
 
 [editor]
 font_family = "HackGen Console NF"

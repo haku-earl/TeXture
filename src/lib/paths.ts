@@ -51,3 +51,12 @@ export function isEditable(name: string): boolean {
   if (EDITABLE_NAMES.includes(lower)) return true
   return EDITABLE_EXTENSIONS.some((ext) => lower.endsWith(ext))
 }
+
+/** `folder` の中なら `folder` からの相対パス、そうでなければそのまま */
+export function relativeTo(path: string, folder: string): string {
+  const base = trimTrailingSeparators(folder)
+  const key = pathKey(path)
+  const baseKey = pathKey(base)
+  const prefix = baseKey.endsWith('\\') || baseKey.endsWith('/') ? baseKey : baseKey + (key.includes('\\') ? '\\' : '/')
+  return key.startsWith(prefix) ? path.slice(prefix.length) : path
+}

@@ -62,3 +62,10 @@ body.resizing-row {
   cursor: row-resize;
   user-select: none;
 }
+
+/* 和文の UI フォントは \ を ¥ の形で描くので、コード片は等幅フォントで表示する */
+code,
+kbd,
+pre {
+  font-family: var(--font-mono);
+}

@@ -45,3 +45,120 @@ export function watchFolder(path: string): Promise<void> {
 export function onFsChange(handler: (change: FsChange) => void): Promise<UnlistenFn> {
   return listen<FsChange>('fs-change', (event) => handler(event.payload))
 }
+
+// ---- 設定（src-tauri/src/config.rs。キーは config.toml と同じ snake_case） ----
+
+export interface Recipe {
+  name: string
+  command: string[]
+}
+
+export interface Config {
+  build: {
+    on_save: boolean
+    default_recipe: string
+    outdir: string
+    auxdir: string
+    latexmkrc_command: string[]
+    recipe: Recipe[]
+  }
+  editor: {
+    auto_save: boolean
+    show_whitespace: boolean
+  }
+}
+
+export interface LoadedConfig {
+  config: Config
+  /** 組み込みと利用者のものを合わせたレシピ */
+  recipes: Recipe[]
+  /** 設定ファイルの場所 */
+  path: string
+  /** 読み込めなかった理由（既定値が使われている） */
+  error: string | null
+}
+
+/** 設定を読む。設定ファイルが無ければ説明付きのひな形を作る */
+export function getConfig(): Promise<LoadedConfig> {
+  return invoke('get_config')
+}
+
+// ---- ルートファイル解決（src-tauri/src/project.rs） ----
+
+export type RootReason = 'magicComment' | 'selfDocument' | 'onlyCandidate' | 'remembered'
+
+export type RootResolution =
+  | { kind: 'found'; path: string; reason: RootReason }
+  | { kind: 'choose'; candidates: string[] }
+  | { kind: 'error'; message: string }
+
+/** ルートファイルを決める。`active` は開いている（保存した）ファイル、`remembered` は以前に選んだもの */
+export function resolveRoot(
+  active: string | null,
+  folder: string,
+  remembered: string | null,
+): Promise<RootResolution> {
+  return invoke('resolve_root', { active, folder, remembered })
+}
+
+/** フォルダ内のルートファイルの候補（\documentclass を含む .tex） */
+export function rootCandidates(folder: string): Promise<string[]> {
+  return invoke('root_candidates', { folder })
+}
+
+// ---- ビルド（src-tauri/src/build/） ----
+
+export interface BuildStarted {
+  id: number
+  root: string
+  recipe: string
+  commandLine: string
+  cwd: string
+  notes: string[]
+}
+
+export interface LogLine {
+  stream: 'stdout' | 'stderr'
+  text: string
+}
+
+export interface BuildLog {
+  id: number
+  lines: LogLine[]
+}
+
+export type BuildStatus = 'success' | 'failure' | 'cancelled' | 'error'
+
+export interface BuildFinished {
+  id: number
+  status: BuildStatus
+  exitCode: number | null
+  durationMs: number
+  /** 出力された PDF（存在すれば） */
+  pdf: string | null
+  /** このビルドで PDF が更新されたか */
+  pdfUpdated: boolean
+  message: string | null
+}
+
+/** ビルドを始める（実行中のビルドは止めてから）。`recipe` が null なら自動 */
+export function startBuild(root: string, recipe: string | null): Promise<number> {
+  return invoke('start_build', { root, recipe })
+}
+
+/** 実行中のビルドを止める。止めたものがあれば true */
+export function cancelBuild(): Promise<boolean> {
+  return invoke('cancel_build')
+}
+
+export function onBuildStarted(handler: (e: BuildStarted) => void): Promise<UnlistenFn> {
+  return listen<BuildStarted>('build-started', (event) => handler(event.payload))
+}
+
+export function onBuildLog(handler: (e: BuildLog) => void): Promise<UnlistenFn> {
+  return listen<BuildLog>('build-log', (event) => handler(event.payload))
+}
+
+export function onBuildFinished(handler: (e: BuildFinished) => void): Promise<UnlistenFn> {
+  return listen<BuildFinished>('build-finished', (event) => handler(event.payload))
+}

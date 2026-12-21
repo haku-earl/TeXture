@@ -1,18 +1,72 @@
-<!-- 上部ツールバー。P0 では見た目だけで、各機能は対応するフェーズで有効にする。 -->
+<!-- 上部ツールバー（SPEC.md §3）。SyncTeX は P3、TikZ パネルは P7 で中身を作る。 -->
 <script lang="ts">
+  import type { BuildController } from '../build/build.svelte'
+  import { formatDuration } from '../build/logText'
+  import { basename } from '../paths'
+
   interface Props {
+    build: BuildController
+    /** フォルダを開いているか（ビルドできるか） */
+    canBuild: boolean
     /** 「TikZパネル」ボタンが押されたとき */
     onshowtikz: () => void
+    /** 状態の表示が押されたとき（ビルドログを表示する） */
+    onshowlog: () => void
   }
 
-  let { onshowtikz }: Props = $props()
+  let { build, canBuild, onshowtikz, onshowlog }: Props = $props()
+
+  const status = $derived.by(() => {
+    const root = build.current ? basename(build.current.root) : ''
+    const time = build.result ? `（${formatDuration(build.result.durationMs)}）` : ''
+    switch (build.phase) {
+      case 'idle':
+        return ''
+      case 'running':
+        return `${root} をビルド中…`
+      case 'success':
+        return `✔ ${root}${time}`
+      case 'failure':
+        return `✖ ${root} エラー${time}`
+      case 'cancelled':
+        return `■ 中止`
+      case 'error':
+        return '✖ ビルドできません'
+    }
+  })
+
+  function selectRecipe(e: Event) {
+    const value = (e.currentTarget as HTMLSelectElement).value
+    build.recipe = value === '' ? null : value
+  }
 </script>
 
 <header class="toolbar">
-  <button type="button" disabled title="ビルド (Ctrl+Alt+B)">ビルド ▶</button>
-  <select disabled title="レシピ" aria-label="レシピ">
-    <option>upLaTeX</option>
+  <button
+    type="button"
+    disabled={!canBuild}
+    title="ビルド (Ctrl+Alt+B)。未保存のファイルは保存してからビルドします"
+    onclick={() => build.buildManually()}>ビルド ▶</button
+  >
+  {#if build.running}
+    <button type="button" title="ビルドを中止" onclick={() => build.cancel()}>■ 中止</button>
+  {/if}
+  <select
+    title="レシピ。自動ではマジックコメント（% !TEX program）、無ければ設定の既定のレシピを使います"
+    aria-label="レシピ"
+    value={build.recipe ?? ''}
+    onchange={selectRecipe}
+  >
+    <option value="">自動</option>
+    {#each build.recipes as name (name)}
+      <option value={name}>{name}</option>
+    {/each}
   </select>
+  {#if status}
+    <button type="button" class={['status', build.phase]} title="ビルドログを表示" onclick={onshowlog}>
+      {#if build.running}<span class="spinner" aria-hidden="true"></span>{/if}{status}
+    </button>
+  {/if}
   <span class="sep" aria-hidden="true"></span>
   <button type="button" disabled title="ソースの位置を PDF で表示 (Ctrl+Alt+J)">SyncTeX →</button>
   <button type="button" title="TikZ プレビューを表示" onclick={onshowtikz}>TikZパネル</button>
@@ -47,6 +101,38 @@
   select:disabled {
     color: var(--fg-muted);
     opacity: 0.6;
+  }
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 320px;
+    overflow: hidden;
+    border-color: transparent;
+    background: none;
+    color: var(--fg-muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .status.success {
+    color: #98c379;
+  }
+  .status.failure,
+  .status.error {
+    color: #f07178;
+  }
+  .spinner {
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--fg-muted);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
   .sep {
     width: 1px;

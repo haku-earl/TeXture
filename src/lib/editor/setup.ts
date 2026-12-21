@@ -65,7 +65,15 @@ const vscodeKeymap = [
   { key: 'Ctrl-Shift-[', mac: 'Cmd-Alt-[', run: foldEnclosing },
 ]
 
-function baseExtensions(): Extension[] {
+/** 設定ファイルの [editor] のうち、エディタの状態を作るときに使うもの */
+export interface EditorOptions {
+  /** 全角スペースと行末空白を表示する */
+  showWhitespace: boolean
+}
+
+export const DEFAULT_EDITOR_OPTIONS: EditorOptions = { showWhitespace: true }
+
+function baseExtensions(options: EditorOptions): Extension[] {
   return [
     lineNumbers(),
     highlightActiveLineGutter(),
@@ -99,12 +107,16 @@ function baseExtensions(): Extension[] {
     latex(),
     latexFolding(),
     dollarMatching(),
-    whitespaceVisibility(),
+    options.showWhitespace ? whitespaceVisibility() : [],
     editorTheme,
   ]
 }
 
 /** ファイル1つ分のエディタ状態を作る。`extra` にはファイルごとの更新通知などを渡す */
-export function createEditorState(text: string, extra: Extension[] = []): EditorState {
-  return EditorState.create({ doc: text, extensions: [baseExtensions(), extra] })
+export function createEditorState(
+  text: string,
+  extra: Extension[] = [],
+  options: EditorOptions = DEFAULT_EDITOR_OPTIONS,
+): EditorState {
+  return EditorState.create({ doc: text, extensions: [baseExtensions(options), extra] })
 }
