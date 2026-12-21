@@ -1,0 +1,296 @@
+# TeXture 仕様書 (SPEC.md)
+
+> 独自TeXエディタ **TeXture**の仕様書。「何を作るか」を定義する。
+> 「どう作業するか」（作業ルール・フェーズ・テスト方針）は `CLAUDE.md` を参照。
+
+---
+
+## 1. 目的と前提
+
+### 目的
+普段使いの **VSCode + LaTeX Workshop を置き換える** 日本語LaTeX専用エディタを作る。汎用エディタではなく「upLaTeX 文書を書いてPDFを確認する」作業に特化し、軽く速いことを優先する。
+
+### 利用者の環境（初期ターゲット）
+| 項目 | 内容 |
+|---|---|
+| OS | Windows 11（将来 macOS / Linux も視野、ただし初期は Windows のみで検証） |
+| TeX | TeX Live（`uplatex`, `dvipdfmx`, `latexmk`, `synctex`, `dvisvgm`, `pbibtex`, `mendex` がPATH上にある前提） |
+| 既存ビルド | `latexmk` 経由で `uplatex → dvipdfmx`、`pbibtex`・`mendex` 使用、出力先は `out/` |
+| 文書クラス | `jsarticle` / `jsbook` / `jarticle` が中心。XeLaTeX を使う文書もある |
+| よく使うパッケージ | `tcolorbox`（自作環境 notice / proof / example / training）、`tikz`（`arrows.meta`、一点鎖線などの製図）、`hyperref` |
+
+### 非目標（作らないもの）
+- 独自TeXエンジンや独自PDFレンダラ
+- 共同編集・クラウド同期
+- 汎用プログラミング言語のサポート
+- WYSIWYG 編集
+
+## 2. 技術選定
+
+| 層 | 採用技術 | 理由 |
+|---|---|---|
+| アプリ基盤 | **Tauri 2** | Electron より大幅に軽量。Rust 側でプロセス起動・ファイル監視を安全に扱える |
+| バックエンド | **Rust** | `latexmk`・`synctex`・`dvisvgm` の起動、ログ解析、ファイル監視（`notify` crate） |
+| フロントエンド | **TypeScript + Vite + Svelte 5** | 軽量で状態管理が簡単 |
+| エディタ部品 | **CodeMirror 6** | 拡張性が高く、IME（日本語入力）の扱いが安定。補完・lint・ツールチップ・装飾の仕組みが揃っている |
+| LaTeX構文 | 初期は `@codemirror/legacy-modes` の `stex`。必要になれば Lezer 文法へ移行 | まず動かすことを優先 |
+| PDF表示 | **PDF.js**（`pdfjs-dist`） | ページ単位描画・テキスト層・座標取得ができ、SyncTeX のハイライトに必要 |
+| 数式プレビュー | **MathJax 3（SVG出力）** | KaTeX より対応コマンドが広く、プリアンブルのマクロを登録しやすい |
+| TikZプレビュー | 実TeXで `standalone` コンパイル → `dvisvgm` で SVG 化 | TikZ は実エンジンでないと正確に描けないため |
+| 設定ファイル | TOML（`%APPDATA%/TeXture/config.toml`） | 手で編集しやすい |
+
+## 3. 画面構成
+
+```
+┌───────────────────────────────────────────────────────────┐
+│ ツールバー: [ビルド▶] [レシピ▼] [SyncTeX→] [TikZパネル] ...  │
+├──────────┬──────────────────────────┬─────────────────────┤
+│ファイル  │ エディタ (CodeMirror 6)     │ PDFビューア (PDF.js)│
+│ツリー    │  - 数式インラインプレビュー  │  or                 │
+│/アウトラ │  - 補完ポップアップ          │ TikZプレビュー       │
+│イン      │  - エラー波線               │ (タブ切替)          │
+├──────────┴──────────────────────────┴─────────────────────┤
+│ 問題パネル（日本語エラー一覧） / ビルドログ（生ログ）         │
+└───────────────────────────────────────────────────────────┘
+```
+
+- 左ペイン: ファイルツリーとアウトライン（`\section` 等の見出し、`\label`）をタブ切替。
+- 各ペインはドラッグで幅変更可能。レイアウトは設定に保存。
+
+## 4. 機能仕様
+
+### 4.1 ファイル・プロジェクト管理
+- フォルダを開く → ツリー表示。`.tex` `.bib` `.sty` `.cls` `.tikz` `.latexmkrc` を編集可能。
+- **ルートファイル解決**（マルチファイル文書対応）。優先順位:
+  1. 開いているファイル先頭のマジックコメント `% !TEX root = main.tex`
+  2. `\documentclass` を含むファイルならそれ自身
+  3. フォルダ内で `\documentclass` を含むファイルが1つだけならそれ
+  4. それ以外はユーザーに選ばせ、フォルダ単位で記憶
+- 外部での変更を `notify` で検知し、未保存の変更がなければ自動再読込、あれば確認ダイアログ。
+- 自動保存（既定 OFF、設定で有効化）。
+
+### 4.2 ビルド
+- 既定レシピ（設定で変更可能）:
+  ```
+  latexmk -pdfdvi -synctex=1 -interaction=nonstopmode -file-line-error -outdir=out <root>.tex
+  ```
+  - プロジェクトに `.latexmkrc` があれば **それを優先**し、上記の `-pdfdvi` 等を付けない（既存設定を壊さない）。その場合も `-synctex=1` と `-interaction=nonstopmode` を付与できるか確認し、できなければ設定で制御。
+- レシピは複数登録可能（例: upLaTeX / XeLaTeX / LuaLaTeX）。マジックコメント `% !TEX program = xelatex` で切替。
+- 保存時ビルド（既定 ON）、`Ctrl+Alt+B` で手動ビルド、実行中ビルドは新しいビルド要求で**キャンセルして再実行**。
+- stdout/stderr を Tauri イベントでフロントへ逐次送信し、ビルドログペインに表示。
+- 完了後: ログ解析（§4.6）→ PDF 再読込（§4.3）。
+
+### 4.3 PDFプレビュー + SyncTeX
+- `out/<root>.pdf` を PDF.js で表示。再ビルド後は**スクロール位置とズームを保持**して再読込。
+- **順方向検索**（ソース → PDF）: `Ctrl+Alt+J` または設定で「カーソル移動に追従」。
+  - `synctex view -i <line>:<col>:<file> -o <pdf> -d out` を実行し、出力の `Page:` `x:` `y:` `h:` `v:` `W:` `H:` を解析。
+  - 該当位置へスクロールし、矩形を半透明でハイライト（1.5秒でフェードアウト）。
+- **逆方向検索**（PDF → ソース）: PDF 上で `Ctrl+クリック`。
+  - クリック座標を PDF 座標（pt、左上原点）へ変換し `synctex edit -o <page>:<x>:<y>:<pdf> -d out` を実行、`Input:` `Line:` を解析してエディタでジャンプ。
+- 座標変換（PDF.js ビューポート座標 ↔ synctex 座標）は純関数として切り出し、ユニットテストを書く。
+- 注意: `-outdir` 使用時の `.synctex.gz` の場所、Windows のパス区切り、日本語を含むパスで動作することを fixtures で確認する。
+
+### 4.4 補完・スニペット
+CodeMirror の `@codemirror/autocomplete` で実装。
+
+| 種類 | トリガ | 内容 |
+|---|---|---|
+| コマンド | `\` の後 | `commands.json` の静的DB + 文書内で定義されたもの |
+| 環境 | `\begin{` の後 | 静的DB + 文書内定義。確定時に `\end{...}` を自動挿入しカーソルを中へ |
+| ラベル参照 | `\ref{` `\eqref{` `\cref{` `\autoref{` `\pageref{` の後 | プロジェクト全体の `\label{}` を走査。候補に周辺テキスト（見出しや数式の一部）を表示 |
+| 引用 | `\cite{` の後 | `.bib` のキー + `\bibitem` |
+| ファイル | `\input{` `\include{` `\includegraphics{` の後 | 相対パス候補 |
+| パッケージ | `\usepackage{` の後 | TeX Live の `ls-R` から `.sty` 名を取得（初回のみ走査しキャッシュ） |
+
+- **文書内定義の動的抽出**（ルートから `\input` を辿った全ファイル）:
+  - `\newcommand` `\renewcommand` `\DeclareMathOperator` `\def`
+  - `\newenvironment` `\newtcolorbox` `\newtcbtheorem` `\DeclareTColorBox` `\newtheorem`
+  - → 利用者の自作 tcolorbox 環境（notice / proof / example / training など）が自動で補完候補に出ること。
+- **スニペット**: ユーザー定義可能（`%APPDATA%/TeXture/snippets/*.toml`）。CodeMirror の snippet 構文（`${1:placeholder}`）を使う。初期同梱:
+  - `fig`（figure + includegraphics + caption + label）、`tab`（table + tabular）、`eq` / `ali`（equation / align）、`enum` / `item`、`frac` / `sum` / `int` などの数式系
+  - `tikz`（tikzpicture 雛形）、製図向けの一点鎖線スタイル定義、`arrows.meta` 矢印付き寸法線
+- 補完候補の絞り込みはあいまい一致（`@codemirror/autocomplete` 標準でよい）。
+
+### 4.5 数式インラインプレビュー
+- カーソルが数式内にあるとき、その数式を MathJax（SVG）で描画し、**数式の直下にツールチップ表示**する。
+- 対象: `$...$`、`\(...\)`、`\[...\]`、`$$...$$`、`equation` `align` `gather` `multline` 環境（`*` 付き含む）。
+- プリアンブルの `\newcommand` / `\DeclareMathOperator` を MathJax の `macros` に登録して再現する（引数付きマクロ対応）。
+- 入力中は 150ms のデバウンスで再描画。
+- MathJax が描けないコマンドを含む場合は「プレビュー不可: \xxx」と表示し、エラーにはしない。
+- 設定でON/OFF、表示位置（ツールチップ / 行末インライン）を切替可能。
+
+### 4.6 エラー表示の日本語化
+#### ログ解析（Rust）
+- `-file-line-error` 形式の `ファイル:行: メッセージ` を主に解析。
+- 加えて以下を検出:
+  - `! ...` で始まるエラーと、続く `l.<行番号>` 行
+  - `LaTeX Warning: ...` / `Package xxx Warning: ...`（複数行にまたがるものを連結）
+  - `Overfull \hbox` / `Underfull \hbox`（`at lines a--b` を取得）
+  - 未定義参照・引用（`Reference ... undefined`、`Citation ... undefined`）
+  - `latexmk` 自体のエラー、`dvipdfmx` のエラー・警告
+- ログは79文字で折り返されるため、**折り返し行の連結処理**を実装する。
+- `tests/fixtures/logs/` に実際のログ（正常・各種エラー）を置き、解析結果をスナップショットテストする。
+
+#### 日本語化辞書（`errors_ja.toml`）
+正規表現 → 日本語メッセージ + 対処のヒント。例:
+
+```toml
+[[rule]]
+pattern = '^Undefined control sequence'
+title   = "未定義のコマンドです"
+hint    = "コマンド名の綴り、または必要なパッケージ(\\usepackage)が読み込まれているか確認してください。"
+show_token = true   # l.行 の末尾トークンを「問題のコマンド」として表示
+
+[[rule]]
+pattern = '^Missing \$ inserted'
+title   = "数式モードの外で数式用の記号が使われています"
+hint    = "_ や ^ や \\alpha などは $...$ の中で使ってください。$ の閉じ忘れも確認してください。"
+
+[[rule]]
+pattern = "^Environment (.+) undefined"
+title   = "環境「$1」が定義されていません"
+hint    = "環境名の綴りや、定義しているパッケージ・\\newtcolorbox 等の記述を確認してください。"
+```
+
+最低限カバーするもの: Undefined control sequence / Missing $ inserted / Missing } inserted / Extra } / Extra alignment tab / Misplaced alignment tab / File not found / Environment undefined / \begin と \end の不一致 / Paragraph ended before ... / Too many }'s / Emergency stop / Unicode・和文フォント関連 / Reference・Citation undefined / Overfull・Underfull / Label multiply defined / Font shape undefined。
+
+#### 表示
+- 問題パネル: 種別アイコン・日本語タイトル・ファイル:行・ヒント・「原文を表示」トグル。クリックで該当行へ。
+- エディタ: `@codemirror/lint` で波線 + ホバーで日本語説明。
+- 辞書に無いエラーは原文のまま表示（未翻訳として件数をログに残し、辞書の追加候補にする）。
+
+### 4.7 TikZ作図補助
+TikZ パネル（PDFビューアとタブ切替）で以下を提供する。
+
+1. **ライブプレビュー**
+   - カーソルが `tikzpicture` 環境内にあるとき、その環境だけを抜き出して一時ディレクトリでコンパイルし表示する。
+   - 一時ファイルの構成:
+     ```latex
+     \documentclass[uplatex,dvipdfmx,border=2pt]{standalone}  % 文書に合わせる
+     <元文書のプリアンブルから \usepackage{tikz}・\usetikzlibrary・\tikzset・関連する \newcommand を抽出>
+     \begin{document}
+     <tikzpicture 環境>
+     \end{document}
+     ```
+   - プリアンブル抽出がうまくいかない場合に備え、設定で「プレビュー用プリアンブル」を手動指定できるようにする。
+   - `uplatex` → `dvisvgm --no-fonts`（または `--font-format=woff2`）で SVG 化して表示。編集停止後 500ms でデバウンス、実行中ジョブはキャンセル。
+   - コンパイルエラー時は直前の成功画像を薄く表示し、日本語エラー（§4.6 の辞書を流用）を重ねて出す。
+2. **グリッドと座標ピック**
+   - グリッド表示トグル（1cm / 0.5cm / 1mm）。
+   - プレビュー上をクリックすると TikZ 座標 `(x,y)`（cm、設定の刻みにスナップ）をカーソル位置に挿入。
+   - 座標変換の実装: プレビュー用に環境末尾へバウンディングボックス出力コードを差し込み、ログへ書き出す。
+     ```latex
+     \pgfpointanchor{current bounding box}{south west}
+     \typeout{TEXTURE-BBOX-SW:\the\pgf@x,\the\pgf@y}
+     \pgfpointanchor{current bounding box}{north east}
+     \typeout{TEXTURE-BBOX-NE:\the\pgf@x,\the\pgf@y}
+     ```
+     （`\makeatletter` が必要。`border` 分のオフセットも考慮する）
+     SVG の viewBox とバウンディングボックスを対応させて線形変換する。この変換は純関数としてテストを書く。
+3. **座標のハイライト**
+   - エディタで `(x,y)` 形式の座標にカーソルを置くと、プレビュー上の該当点にマーカーを表示する。
+4. **作図スニペット**
+   - 製図向け: 中心線（一点鎖線）、隠れ線（破線）、寸法線（`arrows.meta` の両矢印＋寸法値）、円弧、`\foreach` による繰り返し、`angle` / `angle'` を用いた角度記入。
+
+### 4.8 エディタ基本機能
+- 構文ハイライト、括弧の対応表示、`$` の対応表示、行番号、折り返し表示、ミニマップは不要。
+- 検索・置換（正規表現対応、プロジェクト全体検索）。
+- コメントトグル `Ctrl+/`（`%` を付け外し）。
+- 見出しの折りたたみ（`\section` 単位、環境単位）。
+- 全角スペースの可視化、行末空白の可視化（設定で切替）。
+- テーマ: ライト / ダーク。フォントは設定で変更可（既定: 等幅の和文対応フォント）。
+- キーバインドは VSCode + LaTeX Workshop に寄せる（移行の負担を減らすため）。
+
+### 4.9 パッケージ検索（機能からパッケージを探す）
+「こういうことをしたい」という説明（日本語可）から、その機能を持つパッケージや似た機能のパッケージを探すパネル。
+
+#### データソース
+| ソース | 内容 | 用途 |
+|---|---|---|
+| **TeX Live の `texlive.tlpdb`**（ローカル） | 全パッケージの `shortdesc` / `longdesc` / `catalogue-topics` など | **オフラインで動く主データ**。起動時に解析しインデックス化 |
+| **CTAN JSON API 2.0**（オンライン・任意） | `https://www.ctan.org/json/2.0/pkg/<key>`（詳細・説明文・ドキュメントURL・topics）、`/json/2.0/topics`（トピック一覧）、`/json/2.0/topic/<key>?ref=true`（トピックに属するパッケージ一覧） | 詳細表示と、TeX Live 未収録パッケージの補完。取得結果はキャッシュし、更新は手動 or 週1 |
+| **`kpsewhich <name>.sty`**（ローカル） | インストール済みかどうか | 結果に「インストール済み」バッジを表示 |
+| **`texdoc -l <name>`**（ローカル） | ドキュメントの所在 | 「マニュアルを開く」ボタン |
+
+#### 検索方式（ハイブリッド）
+1. **キーワード検索**: Rust の全文検索エンジン `tantivy` で、パッケージ名・shortdesc・longdesc・topics を BM25 で検索する。
+2. **意味検索**: 多言語の埋め込みモデル（例: `multilingual-e5-small`、ONNX 形式）を `fastembed` / `ort` crate でローカル実行し、説明文をベクトル化して保存しておく。日本語のクエリ（例:「定理や証明を枠で囲みたい」）でも英語の説明文（"framed theorem environments"）に一致させる。
+   - モデルとベクトルは初回のみ生成（数分程度を想定）し、`%APPDATA%/TeXture/pkgindex/` に保存する。
+3. 両方のスコアを Reciprocal Rank Fusion で統合して並べる。
+4. **トピック展開**: 上位結果と同じ CTAN topic に属するパッケージを「似た機能のパッケージ」として別枠に表示する。
+5. 補助として **日本語→英語のキーワード辞書**（`resources/pkg_synonyms_ja.toml`、例: 「枠」→ box, frame / 「表」→ table, tabular / 「化学式」→ chemistry）を持ち、キーワード検索のクエリを拡張する。
+
+#### カテゴリから探す（フォルダ型ブラウズ）
+キーワードを入力しなくても、フォルダをたどるようにパッケージを探せるツリー表示を提供する。
+
+- **3階層のツリー**: 大分類（日本語）→ CTAN topic → パッケージ
+  ```
+  📁 数式・科学
+  │  ├─ 📁 数式全般 (maths)
+  │  ├─ 📁 定理環境 (maths-theorem)
+  │  ├─ 📁 化学 (chemistry)
+  │  └─ 📁 単位・数値 (units)
+  📁 図・グラフィックス
+  │  ├─ 📁 グラフィックス全般 (graphics)
+  │  ├─ 📁 TikZ・PGF関連 (pgf-tikz)
+  │  └─ 📁 グラフ・プロット (graph-plot) ...
+  📁 表
+  📁 枠・ボックス・装飾
+  📁 ページレイアウト・ヘッダ
+  📁 目次・索引・参照
+  📁 参考文献
+  📁 フォント
+  📁 言語・日本語組版
+  📁 文書クラス
+  📁 プログラミング・コード表示
+  📁 プレゼンテーション
+  📁 その他
+  ```
+  （上記は例。実際の対応はトピック一覧を見て決める）
+- CTAN の topic 自体は階層を持たない平らな分類（数百個）なので、**大分類は自前で定義する**。対応表を `resources/pkg_categories_ja.toml` に置く:
+  ```toml
+  [[category]]
+  name   = "枠・ボックス・装飾"
+  topics = ["boxing", "decoration", "framing"]   # CTAN topic key
+  ```
+  - どの大分類にも入らない topic は自動で「その他」へ入れ、件数をログに出して対応表の追加候補にする。
+  - 各 topic には CTAN の英語説明（`details`）と、対応表で付けた日本語名を併記する。
+  - Claude Code への指示: P8 着手時に `/json/2.0/topics` で実際の topic 一覧を取得し、日本語の大分類案と対応表の初版を作って利用者に確認を取ること。
+- **自動フォルダ**（ツリーの先頭に固定表示）
+  - 📌 **お気に入り**: パッケージカードの☆で登録
+  - 📄 **この文書で使用中**: 現在の文書の `\usepackage` 一覧
+  - 🕘 **最近挿入したもの**
+- **自分用フォルダ**: ユーザーが自由にフォルダを作り、パッケージを入れられる（例:「レポート用」「製図用」）。`%APPDATA%/TeXture/pkg_folders.toml` に保存。
+- **絞り込み**: フォルダを開いた状態で検索欄に入力すると、そのフォルダ内だけを検索する。「インストール済みのみ」トグル、並べ替え（名前順 / 更新日順 / 関連度順）。
+- 1つのパッケージは複数の topic を持つため、複数のフォルダに現れてよい。
+
+#### 表示と操作
+- 結果カード: パッケージ名、shortdesc（英語原文）、topics、インストール済みか、最終更新日（CTAN取得時）。
+- ボタン: `\usepackage{...}` をプリアンブルに挿入 / `texdoc` でマニュアルを開く / CTAN のページを開く。
+- **今の文書から探す**: プリアンブルの `\usepackage` 一覧を読み、各パッケージについて同じトピックの代替パッケージを表示する（例: `framed` を使っている → `tcolorbox`, `mdframed` を提示）。
+- 説明文の日本語訳は任意機能とし、設定で翻訳APIを登録した場合のみ有効にする（既定はOFF。オフラインで完結することを優先）。
+
+### 4.10 設定（`config.toml` 例）
+```toml
+[build]
+on_save = true
+default_recipe = "uplatex"
+outdir = "out"
+
+[[build.recipe]]
+name = "uplatex"
+command = ["latexmk", "-pdfdvi", "-synctex=1", "-interaction=nonstopmode", "-file-line-error", "-outdir=%OUTDIR%", "%DOC%"]
+
+[[build.recipe]]
+name = "xelatex"
+command = ["latexmk", "-xelatex", "-synctex=1", "-interaction=nonstopmode", "-file-line-error", "-outdir=%OUTDIR%", "%DOC%"]
+
+[editor]
+font_family = "HackGen Console NF"
+font_size = 14
+theme = "dark"
+math_preview = "tooltip"   # "tooltip" | "inline" | "off"
+
+[pdf]
+sync_on_cursor = false
+```

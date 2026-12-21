@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    # 初期ターゲットは Windows のみ（SPEC.md §1）
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: npm ci
+        run: npm ci
+
+      - name: 型チェック (svelte-check)
+        run: npm run check
+
+      - name: フロントエンドのテスト (vitest)
+        run: npm run test
+
+      # tauri::generate_context! が frontendDist (../dist) を参照するため先にビルドしておく
+      - name: フロントエンドのビルド
+        run: npm run build
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: rustfmt
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+
+      - name: Rust のテスト (cargo test)
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings

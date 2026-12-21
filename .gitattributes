@@ -1,0 +1,11 @@
+# ソースの改行は LF に統一する（core.autocrlf の設定に左右されないように）
+* text=auto eol=lf
+
+# テスト用の .tex / .log / synctex 出力は実物のバイト列のまま保存する（改行変換しない）
+tests/fixtures/** -text
+
+*.png binary
+*.ico binary
+*.icns binary
+*.gz binary
+*.pdf binary
