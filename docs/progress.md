@@ -91,6 +91,7 @@
   - 展開（Ctrl+Shift+]）は標準のまま（見出し行の上で展開）。外側を展開しても内側の折りたたみは残る（VSCode と同じ）
   - vitest に 9 件追加（計 83 件）。CDP で本文中・`align` の中からの折りたたみと展開を確認。実際のキー入力（`keybd_event`）でも Ctrl+Shift+[ が `{`・keyCode 219・Ctrl+Shift として届くことを確認
 - **CRLF の確認方法が分かりにくかった**: 下の手順 5 を具体的に書き直した。
+- 修正後の再確認で、CRLF・Ctrl+Shift+[ ] を含む**手順 1〜9 すべて成功**（利用者による確認）。P1 の受け入れ条件を満たした。
 
 ### 手元での確認結果
 `npm run check`（警告 0）、`npm run test`（74 件）、`cargo test`（16 件）、`cargo fmt --check`、`cargo clippy -D warnings` はすべて成功。
