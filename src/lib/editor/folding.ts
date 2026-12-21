@@ -1,7 +1,8 @@
 // 見出し単位・環境単位の折りたたみ（SPEC.md §4.8）。
 
-import { foldService } from '@codemirror/language'
-import type { Extension } from '@codemirror/state'
+import { foldable, foldedRanges, foldEffect, foldService } from '@codemirror/language'
+import { EditorSelection, type EditorState, type Extension, type TransactionSpec } from '@codemirror/state'
+import type { Command } from '@codemirror/view'
 
 const HEADING_LEVEL: Record<string, number> = {
   part: 0,
@@ -94,4 +95,50 @@ export function latexFolding(): Extension {
     const end = foldEndLine({ lines: doc.lines, text: (n) => doc.line(n).text }, line.number)
     return end === null ? null : { from: lineEnd, to: doc.line(end).to }
   })
+}
+
+interface FoldRange {
+  from: number
+  to: number
+}
+
+function isFolded(state: EditorState, range: FoldRange): boolean {
+  let found = false
+  foldedRanges(state).between(range.from, range.to, (from, to) => {
+    if (from === range.from && to === range.to) found = true
+  })
+  return found
+}
+
+/**
+ * `pos` を含む折りたたみ範囲のうち、まだ畳まれていない最も内側のものを返す（VSCode の「折りたたみ」と同じ選び方）。
+ * 見出し行や `\begin` の行の上ならその範囲、本文中ならそこを含む環境か節。
+ * 既に畳まれた範囲は飛ばすので、繰り返すと外側へ順に畳まれる。
+ */
+export function enclosingFoldRange(state: EditorState, pos: number): FoldRange | null {
+  for (let n = state.doc.lineAt(pos).number; n >= 1; n--) {
+    const line = state.doc.line(n)
+    const range = foldable(state, line.from, line.to)
+    if (range && range.to >= pos && !isFolded(state, range)) return range
+  }
+  return null
+}
+
+/** カーソルを含む範囲を畳むトランザクション。畳まれて隠れるカーソルは見出し行の末尾へ移す */
+export function foldEnclosingSpec(state: EditorState): TransactionSpec | null {
+  const head = state.selection.main.head
+  const range = enclosingFoldRange(state, head)
+  if (!range) return null
+  if (head <= range.from) return { effects: foldEffect.of(range) }
+  return { effects: foldEffect.of(range), selection: EditorSelection.cursor(range.from), scrollIntoView: true }
+}
+
+/**
+ * Ctrl+Shift+[ 。CodeMirror 標準の foldCode はカーソルの行から始まる範囲しか畳まないため、
+ * VSCode と同じくカーソルを含む範囲を畳むものに差し替える（展開の Ctrl+Shift+] は標準のまま）
+ */
+export const foldEnclosing: Command = (view) => {
+  const spec = foldEnclosingSpec(view.state)
+  if (spec) view.dispatch(spec)
+  return spec !== null
 }

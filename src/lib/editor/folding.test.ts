@@ -1,5 +1,15 @@
+import { codeFolding, foldedRanges, foldEffect } from '@codemirror/language'
+import { EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
-import { foldEndLine, headingLevel, stripComment, type LineSource } from './folding'
+import {
+  enclosingFoldRange,
+  foldEndLine,
+  foldEnclosingSpec,
+  headingLevel,
+  latexFolding,
+  stripComment,
+  type LineSource,
+} from './folding'
 
 function source(text: string): LineSource {
   const lines = text.split('\n')
@@ -112,5 +122,89 @@ describe('foldEndLine: 環境', () => {
 
   it('中身が無ければ折りたためない', () => {
     expect(foldEndLine(source('\\begin{figure}\n\\end{figure}'), 1)).toBeNull()
+  })
+})
+
+describe('カーソルを含む範囲の折りたたみ（Ctrl+Shift+[）', () => {
+  const doc = [
+    '前置き', // 1
+    '\\section{はじめに}', // 2
+    '本文', // 3
+    '\\begin{align}', // 4
+    '  a &= b', // 5
+    '\\end{align}', // 6
+    '後の本文', // 7
+    '\\section{次}', // 8
+    '内容', // 9
+  ].join('\n')
+
+  function stateAt(line: number, col = 0): EditorState {
+    const base = EditorState.create({ doc })
+    return EditorState.create({
+      doc,
+      selection: { anchor: base.doc.line(line).from + col },
+      extensions: [latexFolding(), codeFolding()],
+    })
+  }
+  /** 範囲を「開始行〜終了行」の行番号で表す */
+  function lines(state: EditorState, range: { from: number; to: number } | null) {
+    return range && [state.doc.lineAt(range.from).number, state.doc.lineAt(range.to).number]
+  }
+  function folded(state: EditorState) {
+    const result: number[][] = []
+    foldedRanges(state).between(0, state.doc.length, (from, to) => {
+      result.push(lines(state, { from, to })!)
+    })
+    return result
+  }
+
+  it('見出し行の上ならその節', () => {
+    const s = stateAt(2, 3)
+    expect(lines(s, enclosingFoldRange(s, s.selection.main.head))).toEqual([2, 7])
+  })
+  it('本文中ならそこを含む節', () => {
+    const s = stateAt(3, 1)
+    expect(lines(s, enclosingFoldRange(s, s.selection.main.head))).toEqual([2, 7])
+  })
+  it('環境の中なら最も内側の環境', () => {
+    const s = stateAt(5, 2)
+    expect(lines(s, enclosingFoldRange(s, s.selection.main.head))).toEqual([4, 5])
+  })
+  it('環境の後ろなら外側の節', () => {
+    const s = stateAt(7)
+    expect(lines(s, enclosingFoldRange(s, s.selection.main.head))).toEqual([2, 7])
+  })
+  it('含む範囲が無ければ null', () => {
+    const s = stateAt(1)
+    expect(enclosingFoldRange(s, s.selection.main.head)).toBeNull()
+    expect(foldEnclosingSpec(s)).toBeNull()
+  })
+  it('既に畳まれた範囲は飛ばして外側を選ぶ', () => {
+    let s = stateAt(4, 3)
+    s = s.update({ effects: foldEffect.of({ from: s.doc.line(4).to, to: s.doc.line(5).to }) }).state
+    expect(lines(s, enclosingFoldRange(s, s.selection.main.head))).toEqual([2, 7])
+  })
+  it('本文中で畳むと、カーソルは見出し行の末尾へ移る', () => {
+    const s = stateAt(3, 1)
+    const next = s.update(foldEnclosingSpec(s)!).state
+    expect(folded(next)).toEqual([[2, 7]])
+    expect(next.selection.main.head).toBe(s.doc.line(2).to)
+  })
+  it('見出し行の上で畳んでもカーソルは動かない', () => {
+    const s = stateAt(2, 3)
+    const next = s.update(foldEnclosingSpec(s)!).state
+    expect(folded(next)).toEqual([[2, 7]])
+    expect(next.selection.main.head).toBe(s.doc.line(2).from + 3)
+  })
+  it('繰り返すと外側へ順に畳まれる', () => {
+    let s = stateAt(5, 2)
+    s = s.update(foldEnclosingSpec(s)!).state
+    expect(s.doc.lineAt(s.selection.main.head).number).toBe(4)
+    s = s.update(foldEnclosingSpec(s)!).state
+    // 内側の折りたたみは外側の中に残る（外側を展開しても内側は畳まれたまま。VSCode と同じ）
+    expect(folded(s)).toEqual([
+      [2, 7],
+      [4, 5],
+    ])
   })
 })

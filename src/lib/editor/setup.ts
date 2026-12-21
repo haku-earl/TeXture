@@ -18,7 +18,7 @@ import {
   rectangularSelection,
 } from '@codemirror/view'
 import { dollarMatching } from './dollarMatch'
-import { latexFolding } from './folding'
+import { foldEnclosing, latexFolding } from './folding'
 import { latex } from './language'
 import { editorTheme } from './theme'
 import { whitespaceVisibility } from './whitespace'
@@ -62,6 +62,7 @@ const japanesePhrases: Record<string, string> = {
 const vscodeKeymap = [
   { key: 'Mod-l', run: selectLine, preventDefault: true },
   { key: 'Mod-g', run: gotoLine, preventDefault: true },
+  { key: 'Ctrl-Shift-[', mac: 'Cmd-Alt-[', run: foldEnclosing },
 ]
 
 function baseExtensions(): Extension[] {
