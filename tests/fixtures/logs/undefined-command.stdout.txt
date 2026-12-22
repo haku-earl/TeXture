@@ -1,0 +1,76 @@
+Initial Win CP for (console input, console output, system): (CP65001, CP65001, CP65001)
+I changed them all to CP65001
+Rc files read:
+  NONE
+Latexmk: This is Latexmk, John Collins, 27 Dec. 2024. Version 4.86a.
+No existing .aux file, so I'll make a simple one, and require run of *latex.
+Latexmk: applying rule 'latex'...
+Rule 'latex':  Reasons for rerun
+Category 'other':
+  Rerun of 'latex' forced or previously required:
+    Reason or flag: 'Initial setup'
+
+------------
+Run number 1 of rule 'latex'
+------------
+------------
+Running 'uplatex  -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -recorder -output-directory="out"  "undefined-command.tex"'
+------------
+This is e-upTeX, Version 3.141592653-p4.1.2-u2.00-250202-2.6 (utf8.uptex) (TeX Live 2025) (preloaded format=uplatex)
+ \write18 enabled.
+entering extended mode
+(./undefined-command.tex
+pLaTeX2e <2023-02-14u04>+1, based on
+LaTeX2e <2024-11-01> patch level 2
+L3 programming layer <2025-04-29>
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jsarticle.cls
+Document Class: jsarticle 2025/04/27 jsclasses (okumura, texjporg)
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jslogo.sty))
+(c:/texlive/2025/texmf-dist/tex/latex/l3backend/l3backend-dvipdfmx.def)
+(out/undefined-command.aux)
+./undefined-command.tex:6: Undefined control sequence.
+l.6 本文の途中に \undefinedcommand
+                                        {引数} がある行です。
+./undefined-command.tex:8: Undefined control sequence.
+\mymacro ->\innerundefined 
+                           
+l.8 \mymacro
+            
+
+[1] (out/undefined-command.aux) )
+(see the transcript file for additional information)
+Output written on out/undefined-command.dvi (1 page, 344 bytes).
+SyncTeX written on out/undefined-command.synctex.gz.
+
+Transcript written on out/undefined-command.log.
+Latexmk: Moving 'out/undefined-command.dvi' to 'pdf/undefined-command.dvi'
+Latexmk: Moving 'out/undefined-command.synctex.gz' to 'pdf/undefined-command.synctex.gz'
+Latexmk: Getting log file 'out/undefined-command.log'
+Latexmk: Examining 'out/undefined-command.fls'
+Latexmk: Examining 'out/undefined-command.log'
+Latexmk: Log file says output to 'out/undefined-command.dvi'
+Latexmk: applying rule 'dvipdf'...
+Rule 'dvipdf':  Reasons for rerun
+Changed files or newly in use/created:
+  pdf/undefined-command.dvi
+Category 'changed_source_rules':
+  latex
+Category 'no_dest':
+  dvipdf
+
+------------
+Run number 1 of rule 'dvipdf'
+------------
+------------
+Running 'dvipdfmx  -o "pdf/undefined-command.pdf" "pdf/undefined-command.dvi"'
+------------
+pdf/undefined-command.dvi -> pdf/undefined-command.pdf
+[1]
+7021 bytes written
+Latexmk: Errors, in force_mode: so I tried finishing targets
+Collected error summary (may duplicate other messages):
+  latex: Command for 'latex' gave return code 1
+      Refer to 'out/undefined-command.log' and/or above output for details
+
+C:\texlive\2025\bin\windows\runscript.tlu:933: command failed with exit code 12:
+perl.exe c:\texlive\2025\texmf-dist\scripts\latexmk\latexmk.pl -f -pdfdvi -e $latex='uplatex' -e "$dvipdf='dvipdfmx %O -o %D %S'" -e "$bibtex='pbibtex %O %S'" -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -emulate-aux-dir -auxdir=out -outdir=pdf undefined-command.tex

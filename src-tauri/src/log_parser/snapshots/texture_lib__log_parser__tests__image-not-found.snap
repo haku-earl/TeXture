@@ -1,0 +1,54 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "image-not-found.tex",
+    "line": 4,
+    "title": "画像「無い図.xbb」の大きさが分かりません",
+    "hint": "画像のファイルがあるか、\\documentclass のオプションに dvipdfmx があるか確認してください。",
+    "token": null,
+    "near": "\\includegraphics{無い図.pdf}",
+    "raw": "./image-not-found.tex:4: LaTeX Error: Cannot determine size of graphic in 無い図.xbb (no BoundingBox).\n\nSee the LaTeX manual or LaTeX Companion for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.4 \\includegraphics{無い図.pdf}\n\nTry typing  <return>  to proceed.\nIf that doesn't work, type  X <return>  to quit.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "image-not-found.tex",
+    "line": 6,
+    "title": "ファイル「無い写真」が見つかりません",
+    "hint": "ファイル名の綴りと場所を確認してください。場所はルートファイルのフォルダからの相対パスで書きます。",
+    "token": null,
+    "near": "\\includegraphics{無い写真}",
+    "raw": "./image-not-found.tex:6: LaTeX Error: File `無い写真' not found.\n\nSee the LaTeX manual or LaTeX Companion for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.6 \\includegraphics{無い写真}\n\nI could not locate the file with any of these extensions:\n.pdf,.PDF,.ai,.AI,.png,.PNG,.jpg,.JPG,.jpeg,.JPEG,.jp2,.JP2,.jpf,.JPF,.bmp,.BMP,.ps,.PS,.eps,.EPS,.mps,.MPS\nTry typing  <return>  to proceed.\nIf that doesn't work, type  X <return>  to quit.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "dvipdfmx",
+    "file": "image-not-found.tex",
+    "line": 4,
+    "title": "画像「無い図.pdf」が見つからないため、PDF を作れませんでした",
+    "hint": "ファイル名の綴りと場所を確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "dvipdfmx:fatal: Image inclusion failed. Could not find file: 無い図.pdf",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "LaTeX",
+    "file": "image-not-found.tex",
+    "line": 4,
+    "title": "ファイル「無い図.pdf」が見つかりません",
+    "hint": "ファイル名の綴りと場所を確認してください。場所はルートファイルのフォルダからの相対パスで書きます。",
+    "token": null,
+    "near": null,
+    "raw": "LaTeX Warning: File `無い図.pdf' not found on input line 4.",
+    "untranslated": false
+  }
+]

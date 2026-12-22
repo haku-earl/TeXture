@@ -1,0 +1,42 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "environment.tex",
+    "line": 3,
+    "title": "環境「nosuchenv」が定義されていません",
+    "hint": "環境名の綴りや、定義しているパッケージ・\\newtcolorbox 等の記述を確認してください。",
+    "token": null,
+    "near": "\\begin{nosuchenv}",
+    "raw": "./environment.tex:3: LaTeX Error: Environment nosuchenv undefined.\n\nSee the LaTeX manual or LaTeX Companion for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.3 \\begin{nosuchenv}\n\nYour command was ignored.\nType  I <command> <return>  to replace it with another command,\nor  <return>  to continue without it.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "environment.tex",
+    "line": 5,
+    "title": "\\end{nosuchenv} に対応する \\begin{nosuchenv} がありません",
+    "hint": "\\begin{nosuchenv} を書き忘れていないか、環境名の綴りが合っているか確認してください。\\begin{nosuchenv} がエラーになっているときは、先にそちらを直してください。",
+    "token": null,
+    "near": "\\end{nosuchenv}",
+    "raw": "./environment.tex:5: LaTeX Error: \\begin{document} ended by \\end{nosuchenv}.\n\nSee the LaTeX manual or LaTeX Companion for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.5 \\end{nosuchenv}\n\nYour command was ignored.\nType  I <command> <return>  to replace it with another command,\nor  <return>  to continue without it.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "environment.tex",
+    "line": 9,
+    "title": "7 行目の \\begin{itemize} が \\end{enumerate} で閉じられています",
+    "hint": "\\begin と \\end の環境名をそろえてください。間に別の環境があるときは、その \\end を忘れていないか確認してください。",
+    "token": null,
+    "near": "\\end{enumerate}",
+    "raw": "./environment.tex:9: LaTeX Error: \\begin{itemize} on input line 7 ended by \\end{enumerate}.\n\nSee the LaTeX manual or LaTeX Companion for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.9 \\end{enumerate}\n\nYour command was ignored.\nType  I <command> <return>  to replace it with another command,\nor  <return>  to continue without it.",
+    "untranslated": false
+  }
+]

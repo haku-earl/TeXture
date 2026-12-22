@@ -3,9 +3,17 @@
   import type { Workspace } from '../workspace.svelte'
 
   let { ws }: { ws: Workspace } = $props()
+
+  let bar: HTMLDivElement
+
+  // 表示したファイルのタブが見えるようにする（問題パネルや逆方向検索から開いたとき）
+  $effect(() => {
+    void ws.activePath
+    bar.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  })
 </script>
 
-<div class="tabs" role="tablist" aria-label="開いているファイル">
+<div class="tabs" role="tablist" aria-label="開いているファイル" bind:this={bar}>
   {#each ws.docs as doc (doc.path)}
     {const active = $derived(doc.path === ws.activePath)}
     <div

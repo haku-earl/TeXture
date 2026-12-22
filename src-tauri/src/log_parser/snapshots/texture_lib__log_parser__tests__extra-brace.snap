@@ -1,0 +1,30 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "extra-brace.tex",
+    "line": 3,
+    "title": "閉じ括弧 } が多すぎます",
+    "hint": "対応する { が無い } を削除してください。文字として } を出すには \\} と書きます。",
+    "token": null,
+    "near": "余分な閉じ括弧 }",
+    "raw": "./extra-brace.tex:3: Too many }'s.\nl.3 余分な閉じ括弧 }\n                            があります。\nYou've closed more groups than you opened.\nSuch booboos are generally harmless, so keep going.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "extra-brace.tex",
+    "line": 5,
+    "title": "余分な } があるか、数式や環境が閉じられていません",
+    "hint": "この行の { と } の対応と、$ や \\right の閉じ忘れを確認してください。",
+    "token": null,
+    "near": "$a + b}",
+    "raw": "./extra-brace.tex:5: Extra }, or forgotten $.\nl.5 $a + b}\n            + c$\nI've deleted a group-closing symbol because it seems to be\nspurious, as in `$x}$'. But perhaps the } is legitimate and\nyou forgot something else, as in `\\hbox{$x}'. In such cases\nthe way to recover is to insert both the forgotten and the\ndeleted material, e.g., by typing `I$}'.",
+    "untranslated": false
+  }
+]

@@ -1,0 +1,30 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "unicode.tex",
+    "line": 5,
+    "title": "フォント「nosuchfont」が見つかりません",
+    "hint": "フォント名の綴りを確認してください。必要なフォントのパッケージがインストールされていないこともあります。",
+    "token": null,
+    "near": "\\newfont{\\nofont}{nosuchfont}",
+    "raw": "./unicode.tex:5: Font \\nofont=nosuchfont not loadable: Metric (TFM/OFM) file not found.\n<to be read again>\n                   \\relax\nl.5 \\newfont{\\nofont}{nosuchfont}\n\nI wasn't able to read the size data for this font,\nso I will ignore the font specification.\n[Wizards can fix TFM files using TFtoPL/PLtoTF.]\nYou might try inserting a different font spec;\ne.g., type `I\\font<same font id>=<substitute font name>'.",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "dvipdfmx",
+    "file": null,
+    "line": null,
+    "title": "フォントに無い文字があるため、PDF に出力されません",
+    "hint": "絵文字など、和文フォントに無い文字を使っていないか確認してください（dvipdfmx の警告なので、行は分かりません）。",
+    "token": null,
+    "near": null,
+    "raw": "dvipdfmx:warning: No character mapping available.\n CMap name: UniJIS2004-UTF16-H\n input str: <d83dde>",
+    "untranslated": false
+  }
+]

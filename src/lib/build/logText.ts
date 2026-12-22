@@ -1,6 +1,6 @@
-// ビルドログの表示用の小さな処理。本格的なログ解析は P4（Rust 側）で行う。
+// ビルドログの表示用の小さな処理。エラーや警告の取り出しは Rust 側（src-tauri/src/log_parser/）で行う。
 
-import type { BuildFinished } from '../ipc'
+import type { BuildFinished, Problem } from '../ipc'
 
 export type LineKind = 'error' | 'warning' | 'normal'
 
@@ -36,4 +36,10 @@ export function finishedSummary(f: BuildFinished): string {
     case 'error':
       return `✖ ${f.message ?? 'ビルドを始められませんでした'}`
   }
+}
+
+/** 日本語化の辞書に無かったメッセージの件数（辞書に足す候補）。無ければ null */
+export function untranslatedSummary(problems: Problem[]): string | null {
+  const count = problems.filter((p) => p.untranslated).length
+  return count === 0 ? null : `日本語化の辞書に無いメッセージ: ${count} 件（問題パネルに原文のまま表示します）`
 }

@@ -1,0 +1,552 @@
+# TeX のエラーと警告の日本語化辞書（SPEC.md §4.6）。
+#
+# pattern : メッセージの本文に対する正規表現。「LaTeX Error: 」「Package xxx Error: 」などの前置きと、
+#           警告の「on input line N.」は除いてある。複数行のメッセージは 1 行にまとめてある
+# title   : 表示するタイトル。$1 などは正規表現の括弧に置き換わる
+# hint    : 直し方のヒント（省略可）
+# show_token : エラーが起きた命令を「問題のコマンド」として表示する
+# skip    : 表示しない（ほかのメッセージのまとめなど）
+#
+# 上から順に見て、最初に合ったものを使う。
+
+# ---- 命令・環境 ----
+
+[[rule]]
+pattern = '''^Undefined control sequence'''
+title = '未定義のコマンドです'
+hint = 'コマンド名の綴り、または必要なパッケージ（\usepackage）が読み込まれているか確認してください。'
+show_token = true
+
+[[rule]]
+pattern = '''^Environment (.+) undefined'''
+title = '環境「$1」が定義されていません'
+hint = '環境名の綴りや、定義しているパッケージ・\newtcolorbox 等の記述を確認してください。'
+
+[[rule]]
+pattern = '''^\\begin\{document\} ended by \\end\{(.+?) ?\}'''
+title = '\end{$1} に対応する \begin{$1} がありません'
+hint = '\begin{$1} を書き忘れていないか、環境名の綴りが合っているか確認してください。\begin{$1} がエラーになっているときは、先にそちらを直してください。'
+
+[[rule]]
+pattern = '''^\\begin\{(.+?)\} on input line (\d+) ended by \\end\{(.+?) ?\}'''
+title = '$2 行目の \begin{$1} が \end{$3} で閉じられています'
+hint = '\begin と \end の環境名をそろえてください。間に別の環境があるときは、その \end を忘れていないか確認してください。'
+
+[[rule]]
+pattern = '''^Command (\\.+?) already defined'''
+title = 'コマンド「$1」はすでに定義されています'
+hint = '別の名前にするか、上書きしてよければ \renewcommand を使ってください。'
+
+[[rule]]
+pattern = '''^Command (\\.+?) undefined'''
+title = 'コマンド「$1」は定義されていません'
+hint = '\renewcommand は定義済みのコマンドにだけ使えます。新しく作るときは \newcommand を使ってください。'
+
+[[rule]]
+pattern = '''^Can be used only in preamble'''
+title = 'プリアンブル（\begin{document} より前）でしか使えないコマンドです'
+hint = '\usepackage などは \begin{document} より前に書いてください。'
+show_token = true
+
+[[rule]]
+pattern = '''^Missing \\begin\{document\}'''
+title = '\begin{document} より前に本文があります'
+hint = 'プリアンブルに、文章や余分な文字が入っていないか確認してください。'
+
+[[rule]]
+pattern = '''^Use of (\\.+?) doesn't match its definition'''
+title = 'コマンド「$1」の引数の書き方が違います'
+hint = '引数の括弧の種類や数を確認してください。見出しやキャプションの中で使っているときは、前に \protect を付けると直ることがあります。'
+
+[[rule]]
+pattern = '''^Argument of (\\.+?) has an extra \}'''
+title = 'コマンド「$1」の引数に余分な } があります'
+hint = '引数の { と } の対応を確認してください。見出しやキャプションの中で使っているときは、前に \protect を付けると直ることがあります。'
+
+[[rule]]
+pattern = '''^No counter [`'](.+?)' defined'''
+title = 'カウンタ「$1」が定義されていません'
+hint = 'カウンタ名の綴りを確認するか、\newcounter で定義してください。'
+
+[[rule]]
+pattern = '''^You can't use [`'](.+?)' in (.+?) mode'''
+title = 'ここでは「$1」を使えません'
+hint = '数式用のコマンドを数式の外で使っていないか（またはその逆）、直前のエラーが原因になっていないか確認してください。'
+
+# ---- 数式 ----
+
+[[rule]]
+pattern = '''^Missing \$ inserted'''
+title = '数式モードの外で数式用の記号が使われています'
+hint = '_ や ^ や \alpha などは $...$ の中で使ってください。$ の閉じ忘れや、数式の環境の中の空行も確認してください。'
+
+[[rule]]
+pattern = '''^Display math should end with \$\$'''
+title = '別行立ての数式が正しく閉じられていません'
+hint = '数式の環境の中に空行がないか、$$ や \] の対応が合っているか確認してください。'
+
+[[rule]]
+pattern = '''^Double superscript'''
+title = '上付き文字（^）が続けて 2 つあります'
+hint = 'x^{1^2} や {x^1}^2 のように、{ } でまとまりを示してください。'
+
+[[rule]]
+pattern = '''^Double subscript'''
+title = '下付き文字（_）が続けて 2 つあります'
+hint = 'x_{1_2} や x_{12} のように、{ } でまとまりを示してください。'
+
+[[rule]]
+pattern = '''^Missing delimiter'''
+title = '\left や \right の後に括弧がありません'
+hint = '\left( … \right) のように括弧を続けてください。片側だけのときは \left. や \right. を使います。'
+
+[[rule]]
+pattern = '''^(?:Missing|Extra) \\(?:left|right|middle)'''
+title = '\left と \right の数が合っていません'
+hint = '数式の改行（\\ や &）をまたいで \left … \right を使うことはできません。片側だけのときは \left. や \right. を使ってください。'
+
+[[rule]]
+pattern = '''^Bad math environment delimiter'''
+title = '数式の始まりと終わりが合っていません'
+hint = '数式の中でさらに \( や \[ を始めていないか、\) や \] が余っていないか確認してください。'
+
+# ---- 括弧の対応 ----
+
+[[rule]]
+pattern = '''^Missing \} inserted'''
+title = '閉じ括弧 } が足りません'
+hint = 'この行までの { と } の対応を確認してください。'
+
+[[rule]]
+pattern = '''^Missing \{ inserted'''
+title = '開き括弧 { が足りません'
+hint = 'コマンドの引数の { を忘れていないか確認してください。'
+
+[[rule]]
+pattern = '''^Extra \}, or forgotten (?:\$|\\right|\\endgroup)'''
+title = '余分な } があるか、数式や環境が閉じられていません'
+hint = 'この行の { と } の対応と、$ や \right の閉じ忘れを確認してください。'
+
+[[rule]]
+pattern = '''^Too many \}'s'''
+title = '閉じ括弧 } が多すぎます'
+hint = '対応する { が無い } を削除してください。文字として } を出すには \} と書きます。'
+
+[[rule]]
+pattern = '''^Missing \\endgroup inserted'''
+title = '環境やグループが閉じられていません'
+hint = '直前の \begin と \end、{ と } の対応を確認してください。'
+
+[[rule]]
+pattern = '''^Extra \\endgroup'''
+title = '余分な \end があります'
+hint = '\begin と \end、{ と } の対応を確認してください。'
+
+[[rule]]
+pattern = '''^Paragraph ended before (\\.+?) was complete'''
+title = '「$1」の引数が閉じられないまま、段落が終わりました'
+hint = 'この空行より前に } の閉じ忘れがないか確認してください。数式の環境の中に空行があるときも、このエラーになります。'
+
+[[rule]]
+pattern = '''^File ended while scanning use of (\\[^@]+?)\s*\.?$'''
+title = '「$1」の引数が閉じられないまま、ファイルが終わりました'
+hint = 'この行から始まる引数の } を忘れています。'
+
+[[rule]]
+pattern = '''^File ended while scanning (?:use|text|definition) of'''
+title = '引数が閉じられないまま、ファイルが終わりました'
+hint = 'この行から始まる引数の } を忘れています。'
+
+[[rule]]
+pattern = '''^\\verb ended by end of line'''
+title = '\verb が行の中で閉じられていません'
+hint = '\verb|...| のように、同じ記号で囲んで 1 行に収めてください。ほかのコマンドの引数の中では \verb を使えません。'
+
+[[rule]]
+pattern = '''^\\verb illegal in'''
+title = 'コマンドの引数の中では \verb を使えません'
+hint = '\texttt{...} を使うか、\verb をコマンドの外に出してください。'
+
+# ---- 表・箇条書き ----
+
+[[rule]]
+pattern = '''^Extra alignment tab has been changed to \\cr'''
+title = '表の列の区切り & が多すぎます'
+hint = '\begin{tabular}{...} の列の数と、行の & の数を合わせてください。行の終わりの \\ を忘れたときも、このエラーになります。'
+
+[[rule]]
+pattern = '''^Misplaced alignment tab character &'''
+title = '& は表や数式の位置合わせの中でしか使えません'
+hint = '文字として & を出すには \& と書きます。'
+
+[[rule]]
+pattern = '''^Misplaced \\(?:cr|noalign|omit)'''
+title = '表や数式の区切りの位置が正しくありません'
+hint = '\hline や \\ の位置、直前の行の \\ の書き忘れを確認してください。直前のエラーが原因のこともあります。'
+
+[[rule]]
+pattern = '''^Something's wrong--perhaps a missing \\item'''
+title = '\item がありません'
+hint = '箇条書きの環境の中は \item から始めてください。中身が空の環境もこのエラーになります。'
+
+[[rule]]
+pattern = '''^Lonely \\item'''
+title = '\item が箇条書きの環境の外にあります'
+hint = '\begin{itemize} … \end{itemize} などの中で使ってください。'
+
+[[rule]]
+pattern = '''^There's no line here to end'''
+title = '改行 \\ の前に文字がありません'
+hint = '段落の始まりや空行の後に \\ は書けません。間隔を空けるには \vspace を使ってください。'
+
+[[rule]]
+pattern = '''^Too many (?:unprocessed|deferred) floats'''
+title = '配置できない図や表がたまりすぎています'
+hint = '途中に \clearpage を入れるか、図の位置の指定（[htbp] など）をゆるめてください。'
+
+[[rule]]
+pattern = '''^Not in outer par mode'''
+title = '図や表の環境を、ここでは使えません'
+hint = 'figure や table は、minipage や枠（\fbox など）の中に入れられません。'
+
+# ---- ファイル・パッケージ ----
+
+[[rule]]
+pattern = '''^File [`'](.+?)\.sty' not found'''
+title = 'パッケージ「$1」が見つかりません'
+hint = 'パッケージ名の綴りを確認してください。インストールされていないときは tlmgr install で追加します。'
+
+[[rule]]
+pattern = '''^File [`'](.+?)\.cls' not found'''
+title = '文書クラス「$1」が見つかりません'
+hint = '\documentclass の綴りを確認してください。'
+
+[[rule]]
+pattern = '''^File [`'](.+?)' not found'''
+title = 'ファイル「$1」が見つかりません'
+hint = 'ファイル名の綴りと場所を確認してください。場所はルートファイルのフォルダからの相対パスで書きます。'
+
+[[rule]]
+pattern = '''^Cannot determine size of graphic in (.+?) \(no BoundingBox\)'''
+title = '画像「$1」の大きさが分かりません'
+hint = '画像のファイルがあるか、\documentclass のオプションに dvipdfmx があるか確認してください。'
+
+[[rule]]
+pattern = '''^Unknown graphics extension: (.+?)\.?$'''
+title = '画像の種類「$1」は使えません'
+hint = 'PDF・PNG・JPEG に変換してください。'
+
+[[rule]]
+pattern = '''^Option clash for package (.+?)\.?$'''
+title = 'パッケージ「$1」が、違うオプションで 2 回読み込まれています'
+hint = '\usepackage を 1 つにまとめてください。ほかのパッケージが先に読み込んでいるときは、\documentclass のオプションに書くか、\PassOptionsToPackage を使います。'
+
+[[rule]]
+pattern = '''^Unknown option [`'](.+?)' for package [`'](.+?)'\.?'''
+title = 'パッケージ「$2」にオプション「$1」はありません'
+hint = 'オプションの綴りを確認してください。'
+
+[[rule]]
+pattern = '''^Font (\\.+?)=(\S+).* not loadable: Metric \(TFM.*\) file not found'''
+title = 'フォント「$2」が見つかりません'
+hint = 'フォント名の綴りを確認してください。必要なフォントのパッケージがインストールされていないこともあります。'
+
+[[rule]]
+pattern = '''^Font (.+?) not loadable'''
+title = 'フォント「$1」を読み込めません'
+hint = 'フォントの名前とパッケージの設定を確認してください。'
+
+# ---- 文字 ----
+
+[[rule]]
+pattern = '''^Unicode character (.+?) \((U\+[0-9A-F]+)\) not set up for use with LaTeX'''
+title = '文字「$1」（$2）は、このエンジンでは使えません'
+hint = '日本語の文書は upLaTeX（または LuaLaTeX・XeLaTeX）でビルドしてください。記号は対応するコマンド（\checkmark など）に置き換えます。'
+
+[[rule]]
+pattern = '''^(?:Text line contains an )?invalid character'''
+title = '使えない文字（制御文字など）が入っています'
+hint = 'この行を打ち直してください。ほかのアプリから貼り付けた文字に、見えない文字が混ざっていることがあります。'
+
+[[rule]]
+pattern = '''^Missing character: There is no (.+?) (?:\(.+?\) )?in font (.+?)!?$'''
+title = '文字「$1」がフォントに無いため、出力されません'
+hint = '使っているフォント: $2。別の書き方にするか、その文字を含むフォントを使ってください。'
+
+[[rule]]
+pattern = '''^No character mapping available'''
+title = 'フォントに無い文字があるため、PDF に出力されません'
+hint = '絵文字など、和文フォントに無い文字を使っていないか確認してください（dvipdfmx の警告なので、行は分かりません）。'
+
+[[rule]]
+pattern = '''^Image inclusion failed\. Could not find file: (.+)$'''
+title = '画像「$1」が見つからないため、PDF を作れませんでした'
+hint = 'ファイル名の綴りと場所を確認してください。'
+
+[[rule]]
+pattern = '''^Image inclusion failed'''
+title = '画像を PDF に入れられませんでした'
+hint = '画像のファイルが壊れていないか、対応している種類（PDF・PNG・JPEG）か確認してください。'
+
+[[rule]]
+pattern = '''^Unable to open "?(.+?\.pdf)"?'''
+title = 'PDF「$1」に書き込めません'
+hint = 'ほかのアプリ（Acrobat など）で PDF を開いていたら、閉じてからビルドしてください。'
+
+# ---- 寸法・数 ----
+
+[[rule]]
+pattern = '''^Illegal unit of measure'''
+title = '長さの単位がありません'
+hint = '10pt、5mm、2zw のように、数の後に単位を付けてください。'
+
+[[rule]]
+pattern = '''^Missing number, treated as zero'''
+title = '数や長さが必要なところに、別のものがあります'
+hint = '\hspace や [ ] のオプションなどに、数を書き忘れていないか確認してください。'
+
+[[rule]]
+pattern = '''^Dimension too large'''
+title = '長さが大きすぎます'
+hint = 'TeX で扱える長さは約 575cm までです。TikZ や pgfplots では、座標や縮尺を小さくしてください。'
+
+[[rule]]
+pattern = '''^(?:Arithmetic overflow|Number too big)'''
+title = '数が大きすぎて計算できません'
+hint = 'TikZ や pgfplots では、座標や縮尺を小さくしてください。'
+
+# ---- パッケージのエラー ----
+
+[[rule]]
+pattern = '''^Undefined color [`'](.+?)'\.?'''
+title = '色「$1」が定義されていません'
+hint = '色の名前の綴りを確認するか、\definecolor で定義してください。'
+
+[[rule]]
+pattern = '''^Giving up on this path\. Did you forget a semicolon'''
+title = 'TikZ のパスの終わりが見つかりません'
+hint = '\draw や \node などの行の終わりに ; を付け忘れていないか確認してください。'
+
+[[rule]]
+pattern = '''^I do not know the key '(?:/.+/)?(.+?)'[,]? '''
+title = 'オプション「$1」はありません'
+hint = 'オプションの綴りを確認してください。TikZ では、必要なライブラリ（\usetikzlibrary）が読み込まれているかも確認してください。'
+
+[[rule]]
+pattern = '''^(\S+) undefined\.$'''
+title = 'オプション「$1」はありません'
+hint = 'オプションの綴りを確認してください。'
+
+[[rule]]
+pattern = '''^No shape named [`'](.+?)' is known'''
+title = 'ノード「$1」がありません'
+hint = 'ノードの名前の綴りと、\node (名前) … が使う場所より前にあるかを確認してください。座標なら (0, 0) のように書きます。'
+
+[[rule]]
+pattern = '''^Cannot parse this coordinate'''
+title = '座標を読み取れません'
+hint = '(x, y) や (名前) の書き方を確認してください。'
+
+[[rule]]
+pattern = '''^\\begin\{(.+?)\} allowed only in paragraph mode'''
+title = '環境「$1」は、数式の中では使えません'
+hint = '$ や equation の中に入れ子にしないでください。中で位置をそろえるには aligned や split を使います。'
+
+# ---- 中断 ----
+
+[[rule]]
+pattern = '''^No \\end\{document\}'''
+title = '\end{document} がありません'
+hint = '文書の最後に \end{document} を書いてください。'
+
+[[rule]]
+pattern = '''^Emergency stop'''
+title = '処理を続けられず、中断しました'
+hint = 'この前に出ているエラーが原因です。先にそちらを直してください。'
+
+[[rule]]
+pattern = '''^TeX capacity exceeded, sorry \[(.+?)=\d+\]'''
+title = 'TeX の処理できる量を超えました（$1）'
+hint = 'コマンドの定義が自分自身を呼び出して、終わらなくなっていないか確認してください。'
+
+[[rule]]
+pattern = '''^Interruption'''
+title = 'ビルドが中断されました'
+
+[[rule]]
+pattern = '''^Build failed$'''
+title = 'ビルドに失敗しました'
+hint = '原因を特定できませんでした。「原文を表示」かビルドログで、出力を確認してください。'
+
+[[rule]]
+pattern = '''^Could not find file '(.+?)'\.?$'''
+title = 'ルートファイル「$1」が見つかりません'
+
+# ---- 参照・引用の警告 ----
+
+[[rule]]
+pattern = '''^Reference [`'](.+?)' on page \S+ undefined'''
+title = '参照先のラベル「$1」がありません'
+hint = 'ラベルの綴りと、\label{$1} があるかを確認してください。'
+
+[[rule]]
+pattern = '''^Citation [`'](.+?)' on page \S+ undefined'''
+title = '文献「$1」がありません'
+hint = '文献のキーの綴りと、.bib ファイルまたは \bibitem に「$1」があるかを確認してください。'
+
+[[rule]]
+pattern = '''^Label [`'](.+?)' multiply defined'''
+title = 'ラベル「$1」が 2 回以上定義されています'
+hint = 'どちらかの名前を変えてください。このままでは、参照がどちらを指すか分かりません。'
+
+[[rule]]
+pattern = '''^There were (?:undefined (?:references|citations)|multiply-defined labels)'''
+skip = true
+
+[[rule]]
+pattern = '''^(?:Label\(s\)|Citation\(s\)) may have changed|^Rerun |^File [`'].+?' has changed'''
+skip = true
+
+[[rule]]
+pattern = '''^Empty bibliography'''
+title = '文献の一覧が空です'
+hint = '\cite で引用した文献が .bib ファイルにあるか確認してください。'
+
+# ---- フォント・配置の警告 ----
+
+[[rule]]
+pattern = '''^Font shape [`'](.+?)' in size <(.+?)> not available'''
+title = 'フォント「$1」に大きさ $2 が無いため、近い大きさで代用します'
+hint = '見た目に問題が無ければ、そのままで構いません。'
+
+[[rule]]
+pattern = '''^Font shape [`'](.+?)' undefined'''
+title = 'フォントの書体「$1」が無いため、別の書体で代用します'
+hint = '太字と斜体・小型大文字などの組み合わせが、そのフォントに用意されていません。見た目に問題が無ければ、そのままで構いません。'
+
+[[rule]]
+pattern = '''^(?:Some font shapes were not available|Size substitutions with differences)'''
+skip = true
+
+[[rule]]
+pattern = '''^[`'](.+?)' float specifier changed to [`'](.+?)'\.?'''
+title = '図や表の位置の指定を「$1」から「$2」に変えました'
+hint = '指定した場所に入りきらなかったためです。必ずその場所に置くには、float パッケージの [H] を使います。'
+
+[[rule]]
+pattern = '''^Float too large for page by (.+?)\.?$'''
+title = '図や表がページより $1 大きくなっています'
+hint = '画像の幅や高さを小さくしてください。'
+
+[[rule]]
+pattern = '''^Unused global option\(s\):\s*(.+?)\.?$'''
+title = '\documentclass のオプション「$1」は使われていません'
+hint = '綴りを確認するか、不要なら消してください。'
+
+[[rule]]
+pattern = '''^Package "(.+?)" has already been loaded: ignoring load-time option "(.+?)"'''
+title = 'パッケージ「$1」は読み込み済みのため、オプション「$2」は使われません'
+hint = '\documentclass のオプションに同じものがあれば、そのままで構いません。'
+
+[[rule]]
+pattern = '''^You have requested.* version'''
+title = 'パッケージの版が、求められているものより古くなっています'
+hint = 'tlmgr update で TeX Live を更新してください。'
+
+[[rule]]
+pattern = '''^Token not allowed in a PDF string.*removing [`'](.+?)'\.?$'''
+title = '見出しの中の「$1」は、PDF のしおりに入れられません'
+hint = '本文には影響しません。気になるときは \texorpdfstring{本文用}{しおり用} を使ってください。'
+
+[[rule]]
+pattern = '''^Over-specification in [`'](.+?)'-direction'''
+title = '余白や本文の大きさの指定が重なっています（geometry）'
+hint = '幅・左の余白・右の余白のうち、指定するのは 2 つまでにしてください。高さも同じです。'
+
+[[rule]]
+pattern = '''^\\headheight is too small.*?at least ([\d.]+pt)'''
+title = 'ヘッダーの高さ（\headheight）が足りません'
+hint = 'プリアンブルに \setlength{\headheight}{$1} を書いてください。'
+
+[[rule]]
+pattern = '''^Unknown document class \(or package\), standard defaults will be used'''
+title = 'caption パッケージは、この文書クラスに合わせた設定を持っていません'
+hint = 'jsarticle などでは必ず出る警告です。キャプションの見た目に問題が無ければ、そのままで構いません。'
+
+[[rule]]
+pattern = '''^Detected the "physics" package: omitting definition of (\\\w+)'''
+title = 'physics パッケージがあるため、siunitx の「$1」は使えません'
+hint = '「$1」は physics のものになります。siunitx のものを使うときは、physics を読み込まないでください。'
+
+[[rule]]
+pattern = '''^You have requested (?:package|document class) [`'](.+?)', but the (?:package|document class) provides [`'](.+?)'\.?'''
+title = '「$1」の中に書かれた名前が「$2」になっています'
+hint = 'パッケージをフォルダに入れて読み込んだときに出ます。動作に影響はありません。'
+
+[[rule]]
+pattern = '''^No (\\\w+) given'''
+title = '$1 が書かれていません'
+hint = '\maketitle より前に $1{...} を書いてください。'
+
+[[rule]]
+pattern = '''^inputenc package ignored with utf8 based engines'''
+title = 'inputenc パッケージは、このエンジンでは不要です'
+hint = '\usepackage[utf8]{inputenc} を消して構いません。'
+
+# ---- BibTeX ----
+
+[[rule]]
+pattern = '''^I was expecting a `,' or a `}\'$'''
+title = '文献の書き方が正しくありません（, か } が必要です）'
+hint = 'すぐ前の行の終わりの , を忘れていないか、{ } や " " が閉じられているか確認してください。'
+
+[[rule]]
+pattern = '''^I was expecting an? (.+)$'''
+title = '文献の書き方が正しくありません（$1 が必要です）'
+hint = 'この行か、すぐ前の行の終わりの , や } を忘れていないか確認してください。'
+
+[[rule]]
+pattern = '''^I couldn't open (?:database|style) file (.+)$'''
+title = 'ファイル「$1」が見つかりません'
+hint = '\bibliography や \bibliographystyle の名前の綴りを確認してください。'
+
+[[rule]]
+pattern = '''^Repeated entry'''
+title = '同じキーの文献が 2 つ以上あります'
+hint = 'どちらかのキーを変えるか、消してください。'
+
+[[rule]]
+pattern = '''^Bib file not found: (.+)$'''
+title = '文献ファイル「$1」が見つかりません'
+hint = '\bibliography に書いた名前の綴りと、ファイルの場所を確認してください。見つかるまで、文献は処理されません。'
+
+[[rule]]
+pattern = '''^empty (.+?) in (.+)$'''
+title = '文献「$2」に $1 がありません'
+
+# 本文の警告（「文献「…」がありません」）と同じ内容
+[[rule]]
+pattern = '''^I didn't find a database entry for'''
+skip = true
+
+# ---- 体裁 ----
+
+[[rule]]
+pattern = '''^Overfull \\hbox \((\d+(?:\.\d)?)\d*pt too wide\)'''
+title = '行が右に $1pt はみ出しています'
+hint = '長い英単語・URL・数式・画像が原因のことが多いです。改行できる位置を作るか、画像や表の幅を小さくしてください。'
+
+[[rule]]
+pattern = '''^Overfull \\vbox \((\d+(?:\.\d)?)\d*pt too high\)'''
+title = 'ページや箱の中身が下に $1pt はみ出しています'
+hint = '図や表を小さくするか、途中で改ページしてください。'
+
+[[rule]]
+pattern = '''^Underfull \\hbox'''
+title = '行の文字の間隔が広くなりすぎています'
+hint = '段落の終わりの \\ が原因のことが多いです（段落を分けるには空行を使います）。見た目に問題が無ければ、そのままで構いません。'
+
+[[rule]]
+pattern = '''^Underfull \\vbox'''
+title = 'ページの行の間隔が広くなりすぎています'
+hint = '次のページに送られた大きな図や表が原因のことが多いです。気になるときは \raggedbottom を使ってください。'

@@ -12,7 +12,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde::Serialize;
 
-use super::{Plan, parse_dir_report};
+use super::{Plan, join_dir, parse_dir_report};
+use crate::log_parser::{self, Problem};
 
 /// 出力をまとめて送る間隔と、1 回に送る最大行数
 const FLUSH_INTERVAL: Duration = Duration::from_millis(50);
@@ -67,6 +68,8 @@ pub struct BuildFinished {
     pub pdf: Option<String>,
     /// このビルドで PDF が更新されたか
     pub pdf_updated: bool,
+    /// ログから取り出したエラーと警告。キャンセルしたビルドでは空
+    pub problems: Vec<Problem>,
     pub message: Option<String>,
 }
 
@@ -138,6 +141,7 @@ impl BuildManager {
                     duration_ms: elapsed_ms(started),
                     pdf: None,
                     pdf_updated: false,
+                    problems: Vec::new(),
                     message: Some(format!(
                         "{} を起動できません: {e}\nTeX Live がインストールされ、PATH が通っているか確認してください。",
                         plan.program
@@ -158,8 +162,16 @@ impl BuildManager {
 
         let manager = Arc::clone(self);
         thread::spawn(move || {
-            let (status, exit_code) = stream_until_exit(child, id, &sink, &cancelled);
+            let (status, exit_code, output) = stream_until_exit(child, id, &sink, &cancelled);
             let pdf_after = pdf.as_deref().and_then(modified);
+            let problems = match status {
+                BuildStatus::Cancelled => Vec::new(),
+                _ => {
+                    let log = plan.log_path().and_then(|p| std::fs::read(p).ok());
+                    let failed = status != BuildStatus::Success;
+                    log_parser::analyze(&plan.cwd, &log.unwrap_or_default(), &output, failed)
+                }
+            };
             sink(BuildEvent::Finished(BuildFinished {
                 id,
                 status,
@@ -169,6 +181,7 @@ impl BuildManager {
                     .filter(|_| pdf_after.is_some())
                     .map(|p| p.to_string_lossy().into_owned()),
                 pdf_updated: pdf_after.is_some() && pdf_after != pdf_before,
+                problems,
                 message: None,
             }));
             let mut running = lock(&manager.running);
@@ -200,13 +213,13 @@ impl BuildManager {
     }
 }
 
-/// 子プロセスの出力を読み、まとめて送る。終了したら (状態, 終了コード) を返す
+/// 子プロセスの出力を読み、まとめて送る。終了したら (状態, 終了コード, 出力の行) を返す
 fn stream_until_exit(
     mut child: Child,
     id: u64,
     sink: &Sink,
     cancelled: &AtomicBool,
-) -> (BuildStatus, Option<i32>) {
+) -> (BuildStatus, Option<i32>, Vec<String>) {
     let (tx, rx) = mpsc::channel();
     let mut readers = Vec::new();
     if let Some(out) = child.stdout.take() {
@@ -216,6 +229,7 @@ fn stream_until_exit(
         readers.push(spawn_reader(err, Stream::Stderr, tx));
     }
 
+    let mut output = Vec::new();
     let mut batch = Vec::new();
     let mut last_flush = Instant::now();
     let flush = |batch: &mut Vec<LogLine>| {
@@ -229,6 +243,7 @@ fn stream_until_exit(
     loop {
         match rx.recv_timeout(FLUSH_INTERVAL) {
             Ok(line) => {
+                output.push(line.text.clone());
                 batch.push(line);
                 if batch.len() >= FLUSH_LINES || last_flush.elapsed() >= FLUSH_INTERVAL {
                     flush(&mut batch);
@@ -251,12 +266,12 @@ fn stream_until_exit(
 
     let exit = child.wait();
     if cancelled.load(Ordering::SeqCst) {
-        return (BuildStatus::Cancelled, None);
+        return (BuildStatus::Cancelled, None, output);
     }
     match exit {
-        Ok(status) if status.success() => (BuildStatus::Success, status.code()),
-        Ok(status) => (BuildStatus::Failure, status.code()),
-        Err(_) => (BuildStatus::Failure, None),
+        Ok(status) if status.success() => (BuildStatus::Success, status.code(), output),
+        Ok(status) => (BuildStatus::Failure, status.code(), output),
+        Err(_) => (BuildStatus::Failure, None, output),
     }
 }
 
@@ -333,8 +348,8 @@ fn kill_tree(pid: u32) {
     }
 }
 
-/// `.latexmkrc` の設定での PDF の出力先を latexmk に問い合わせる
-pub fn query_pdf_dir(program: &str, cwd: &Path, doc: &str) -> Option<PathBuf> {
+/// `.latexmkrc` の設定での出力先（PDF, 中間ファイル）を latexmk に問い合わせる
+pub fn query_dirs(program: &str, cwd: &Path, doc: &str) -> Option<(PathBuf, PathBuf)> {
     let mut command = Command::new(program);
     command
         .args(["-dir-report-only", doc])
@@ -344,12 +359,8 @@ pub fn query_pdf_dir(program: &str, cwd: &Path, doc: &str) -> Option<PathBuf> {
     let output = command.output().ok()?;
     let text = String::from_utf8_lossy(&output.stdout).into_owned()
         + &String::from_utf8_lossy(&output.stderr);
-    let (_, _, out2) = parse_dir_report(&text)?;
-    Some(if out2.is_empty() {
-        cwd.to_path_buf()
-    } else {
-        cwd.join(out2)
-    })
+    let (aux, _, out2) = parse_dir_report(&text)?;
+    Some((join_dir(cwd, &out2), join_dir(cwd, &aux)))
 }
 
 #[cfg(test)]
@@ -421,6 +432,7 @@ mod tests {
             doc: "main.tex".into(),
             doc_file: "main".into(),
             pdf_dir: Some(dir.to_path_buf()),
+            log_dir: Some(dir.to_path_buf()),
             notes: vec![],
         }
     }
@@ -442,6 +454,10 @@ mod tests {
         let f = finished(&events);
         assert_eq!((f.status, f.exit_code), (BuildStatus::Failure, Some(3)));
         assert_eq!(f.pdf, None);
+        // 理由の分からない失敗は、出力の終わりを原文にしたエラー 1 件になる
+        assert_eq!(f.problems.len(), 1);
+        assert_eq!(f.problems[0].title, "ビルドに失敗しました");
+        assert!(f.problems[0].raw.contains("one"));
         assert!(!manager.is_running());
     }
 
@@ -506,7 +522,9 @@ mod tests {
         thread::sleep(Duration::from_millis(300));
         assert!(manager.cancel());
         let events = collect_until_finished(&rx, id);
-        assert_eq!(finished(&events).status, BuildStatus::Cancelled);
+        let f = finished(&events);
+        assert_eq!(f.status, BuildStatus::Cancelled);
+        assert!(f.problems.is_empty());
         assert!(!manager.cancel(), "止めるものはもう無い");
     }
 
@@ -556,8 +574,8 @@ mod tests {
         std::fs::write(root_dir.join(".latexmkrc"), "$out_dir = '出力';\n").unwrap();
         std::fs::write(root_dir.join("main.tex"), "\\documentclass{jsarticle}\n").unwrap();
         assert_eq!(
-            query_pdf_dir("latexmk", &root_dir, "main.tex"),
-            Some(root_dir.join("出力"))
+            query_dirs("latexmk", &root_dir, "main.tex"),
+            Some((root_dir.join("出力"), root_dir.join("出力")))
         );
     }
 }

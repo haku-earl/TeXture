@@ -86,7 +86,7 @@ pub async fn start_build(
     .await
 }
 
-/// 設定を読み、ルートファイルのビルドの内容を組み立てる。`.latexmkrc` があれば PDF の出力先を latexmk に問い合わせる
+/// 設定を読み、ルートファイルのビルドの内容を組み立てる。`.latexmkrc` があれば出力先を latexmk に問い合わせる
 fn make_plan(config_path: &Path, root: &Path, recipe: Option<&str>) -> Result<Plan, String> {
     let text = std::fs::read(root)
         .map(|b| String::from_utf8_lossy(&b).into_owned())
@@ -99,10 +99,10 @@ fn make_plan(config_path: &Path, root: &Path, recipe: Option<&str>) -> Result<Pl
         plan.notes.insert(0, error);
     }
     if plan.recipe == LATEXMKRC_RECIPE {
-        plan.pdf_dir = Some(
-            build::runner::query_pdf_dir(&plan.program, &plan.cwd, &plan.doc)
-                .unwrap_or_else(|| plan.cwd.clone()),
-        );
+        let (pdf_dir, log_dir) = build::runner::query_dirs(&plan.program, &plan.cwd, &plan.doc)
+            .unwrap_or_else(|| (plan.cwd.clone(), plan.cwd.clone()));
+        plan.pdf_dir = Some(pdf_dir);
+        plan.log_dir = Some(log_dir);
     }
     Ok(plan)
 }

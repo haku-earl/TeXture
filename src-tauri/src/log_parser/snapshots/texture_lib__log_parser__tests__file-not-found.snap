@@ -1,0 +1,30 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "file-not-found.tex",
+    "line": 5,
+    "title": "ファイル「無いファイル.tex」が見つかりません",
+    "hint": "ファイル名の綴りと場所を確認してください。場所はルートファイルのフォルダからの相対パスで書きます。",
+    "token": null,
+    "near": null,
+    "raw": "! LaTeX Error: File `無いファイル.tex' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: tex)\n\nEnter file name:",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "file-not-found.tex",
+    "line": 5,
+    "title": "処理を続けられず、中断しました",
+    "hint": "この前に出ているエラーが原因です。先にそちらを直してください。",
+    "token": null,
+    "near": null,
+    "raw": "./file-not-found.tex:5: Emergency stop.\n<read *>\n\nl.5 \\input{無いファイル}\n                              ^^M\n*** (cannot \\read from terminal in nonstop modes)",
+    "untranslated": false
+  }
+]

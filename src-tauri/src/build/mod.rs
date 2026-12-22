@@ -26,6 +26,8 @@ pub struct Plan {
     pub doc_file: String,
     /// PDF の出力先。None なら実行前に latexmk に問い合わせる（`.latexmkrc` があるとき）
     pub pdf_dir: Option<PathBuf>,
+    /// TeX の `.log` の出力先（中間ファイルの出力先）。None は `pdf_dir` と同じく問い合わせる
+    pub log_dir: Option<PathBuf>,
     /// ログに出す補足（レシピを選んだ理由など）
     pub notes: Vec<String>,
 }
@@ -35,6 +37,12 @@ impl Plan {
         self.pdf_dir
             .as_ref()
             .map(|d| d.join(format!("{}.pdf", self.doc_file)))
+    }
+
+    pub fn log_path(&self) -> Option<PathBuf> {
+        self.log_dir
+            .as_ref()
+            .map(|d| d.join(format!("{}.log", self.doc_file)))
     }
 
     /// ログに表示するコマンド行
@@ -157,7 +165,7 @@ pub fn plan(
     };
 
     let mut notes = Vec::new();
-    let (recipe, command, pdf_dir) = if latexmkrc {
+    let (recipe, command, dirs) = if latexmkrc {
         notes.push(
             "フォルダに .latexmkrc があるので、その設定を優先します（レシピの代わりに設定の build.latexmkrc_command を使います）"
                 .to_string(),
@@ -171,13 +179,12 @@ pub fn plan(
         let magic = magic_value(root_text, "program");
         let (recipe, note) = choose_recipe(config, requested, magic.as_deref())?;
         notes.extend(note);
-        let pdf_dir = if outdir.is_empty() {
-            cwd.clone()
-        } else {
-            cwd.join(&outdir)
-        };
-        (recipe.name, recipe.command, Some(pdf_dir))
+        // latexmk は、aux dir を指定しなければ out dir に中間ファイルも置く
+        let log_dir = if auxdir.is_empty() { &outdir } else { &auxdir };
+        let dirs = (join_dir(&cwd, &outdir), join_dir(&cwd, log_dir));
+        (recipe.name, recipe.command, Some(dirs))
     };
+    let (pdf_dir, log_dir) = dirs.unzip();
 
     let mut args = expand(&command, &vars);
     if args.is_empty() {
@@ -192,8 +199,18 @@ pub fn plan(
         doc,
         doc_file,
         pdf_dir,
+        log_dir,
         notes,
     })
+}
+
+/// 出力先のフォルダ。空文字は `cwd` そのもの
+pub fn join_dir(cwd: &Path, dir: &str) -> PathBuf {
+    if dir.is_empty() {
+        cwd.to_path_buf()
+    } else {
+        cwd.join(dir)
+    }
 }
 
 fn name_of(root: &Path, name: Option<&std::ffi::OsStr>) -> Result<String, String> {
@@ -327,6 +344,10 @@ mod tests {
             p.pdf_path().unwrap(),
             Path::new(r"C:\文書\レポート\main.pdf")
         );
+        assert_eq!(
+            p.log_path().unwrap(),
+            Path::new(r"C:\文書\レポート\main.log")
+        );
         assert!(p.args.contains(&"$latex='uplatex'".to_string()));
     }
 
@@ -343,6 +364,17 @@ mod tests {
             p.pdf_path().unwrap(),
             Path::new(r"C:\文書\20261221_pdf\20261221.pdf")
         );
+        assert_eq!(
+            p.log_path().unwrap(),
+            Path::new(r"C:\文書\out\20261221.log")
+        );
+    }
+
+    #[test]
+    fn 中間ファイルの出力先が無ければログも_outdir_に出る() {
+        let c = config::parse("[build]\noutdir = \"pdf\"\n").unwrap().build;
+        let p = plan(&c, Path::new(r"C:\文書\main.tex"), "", None, false).unwrap();
+        assert_eq!(p.log_path().unwrap(), Path::new(r"C:\文書\pdf\main.log"));
     }
 
     #[test]
@@ -373,7 +405,7 @@ mod tests {
                 "main.tex"
             ])
         );
-        assert_eq!(p.pdf_dir, None);
+        assert_eq!((p.pdf_dir, p.log_dir), (None, None));
     }
 
     #[test]

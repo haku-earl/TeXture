@@ -1,0 +1,30 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "alignment.tex",
+    "line": 4,
+    "title": "表の列の区切り & が多すぎます",
+    "hint": "\\begin{tabular}{...} の列の数と、行の & の数を合わせてください。行の終わりの \\\\ を忘れたときも、このエラーになります。",
+    "token": null,
+    "near": "  a & b &",
+    "raw": "./alignment.tex:4: Extra alignment tab has been changed to \\cr.\n<recently read> \\endtemplate\n\nl.4   a & b &\n              c \\\\\nYou have given more \\span or & marks than there were\nin the preamble to the \\halign or \\valign now in progress.\nSo I'll assume that you meant to type \\cr instead.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "alignment.tex",
+    "line": 8,
+    "title": "& は表や数式の位置合わせの中でしか使えません",
+    "hint": "文字として & を出すには \\& と書きます。",
+    "token": null,
+    "near": "本文の中の &",
+    "raw": "./alignment.tex:8: Misplaced alignment tab character &.\nl.8 本文の中の &\n                      は使えません。\nI can't figure out why you would want to use a tab mark\nhere. If you just want an ampersand, the remedy is\nsimple: Just type `I\\&' now. But if some right brace\nup above has ended a previous alignment prematurely,\nyou're probably due for more error messages, and you\nmight try typing `S' now just to see what is salvageable.",
+    "untranslated": false
+  }
+]

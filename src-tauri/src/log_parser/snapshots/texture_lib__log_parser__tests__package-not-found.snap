@@ -1,0 +1,30 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "package-not-found.tex",
+    "line": 2,
+    "title": "パッケージ「nosuchpackage」が見つかりません",
+    "hint": "パッケージ名の綴りを確認してください。インストールされていないときは tlmgr install で追加します。",
+    "token": null,
+    "near": null,
+    "raw": "! LaTeX Error: File `nosuchpackage.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name:",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "package-not-found.tex",
+    "line": 2,
+    "title": "処理を続けられず、中断しました",
+    "hint": "この前に出ているエラーが原因です。先にそちらを直してください。",
+    "token": null,
+    "near": null,
+    "raw": "./package-not-found.tex:3: Emergency stop.\n<read *>\n\nl.3 \\begin\n          {document}^^M\n*** (cannot \\read from terminal in nonstop modes)",
+    "untranslated": false
+  }
+]

@@ -1,0 +1,18 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "paragraph-ended.tex",
+    "line": 7,
+    "title": "「\\memo」の引数が閉じられないまま、段落が終わりました",
+    "hint": "この空行より前に } の閉じ忘れがないか確認してください。数式の環境の中に空行があるときも、このエラーになります。",
+    "token": null,
+    "near": null,
+    "raw": "./paragraph-ended.tex:7: Paragraph ended before \\memo was complete.\n<to be read again>\n                   \\par\nl.7\n\nI suspect you've forgotten a `}', causing me to apply this\ncontrol sequence to too much text. How can we recover?\nMy plan is to forget the whole thing and hope for the best.",
+    "untranslated": false
+  }
+]

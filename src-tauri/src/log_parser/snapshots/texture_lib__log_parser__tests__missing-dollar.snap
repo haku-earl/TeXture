@@ -1,0 +1,54 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-dollar.tex",
+    "line": 3,
+    "title": "数式モードの外で数式用の記号が使われています",
+    "hint": "_ や ^ や \\alpha などは $...$ の中で使ってください。$ の閉じ忘れや、数式の環境の中の空行も確認してください。",
+    "token": null,
+    "near": "変数 x_",
+    "raw": "./missing-dollar.tex:3: Missing $ inserted.\n<inserted text>\n                $\nl.3 変数 x_\n             1 は数式モードの外にあります。\nI've inserted a begin-math/end-math symbol since I think\nyou left one out. Proceed, with fingers crossed.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-dollar.tex",
+    "line": 4,
+    "title": "数式モードの外で数式用の記号が使われています",
+    "hint": "_ や ^ や \\alpha などは $...$ の中で使ってください。$ の閉じ忘れや、数式の環境の中の空行も確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "./missing-dollar.tex:4: Missing $ inserted.\n<inserted text>\n                $\nl.4\n\nI've inserted a begin-math/end-math symbol since I think\nyou left one out. Proceed, with fingers crossed.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-dollar.tex",
+    "line": 5,
+    "title": "数式モードの外で数式用の記号が使われています",
+    "hint": "_ や ^ や \\alpha などは $...$ の中で使ってください。$ の閉じ忘れや、数式の環境の中の空行も確認してください。",
+    "token": null,
+    "near": "ギリシャ文字 \\alpha",
+    "raw": "./missing-dollar.tex:5: Missing $ inserted.\n<inserted text>\n                $\nl.5 ギリシャ文字 \\alpha\n                              も同じです。\nI've inserted a begin-math/end-math symbol since I think\nyou left one out. Proceed, with fingers crossed.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-dollar.tex",
+    "line": 6,
+    "title": "数式モードの外で数式用の記号が使われています",
+    "hint": "_ や ^ や \\alpha などは $...$ の中で使ってください。$ の閉じ忘れや、数式の環境の中の空行も確認してください。",
+    "token": null,
+    "near": "\\end{document}",
+    "raw": "./missing-dollar.tex:6: Missing $ inserted.\n<inserted text>\n                $\nl.6 \\end{document}\n\nI've inserted a begin-math/end-math symbol since I think\nyou left one out. Proceed, with fingers crossed.",
+    "untranslated": false
+  }
+]

@@ -1,0 +1,18 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "no-end-document.tex",
+    "line": 3,
+    "title": "\\end{document} がありません",
+    "hint": "文書の最後に \\end{document} を書いてください。",
+    "token": null,
+    "near": null,
+    "raw": "! Emergency stop.\n<*> no-end-document.tex\n\n*** (job aborted, no legal \\end found)",
+    "untranslated": false
+  }
+]

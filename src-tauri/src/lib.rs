@@ -1,6 +1,7 @@
 mod build;
 mod commands;
 mod config;
+mod log_parser;
 mod project;
 mod synctex;
 #[cfg(test)]

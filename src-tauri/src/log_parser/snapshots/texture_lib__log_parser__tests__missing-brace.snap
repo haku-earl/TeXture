@@ -1,0 +1,30 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-brace.tex",
+    "line": 3,
+    "title": "「\\frac」の引数が閉じられないまま、ファイルが終わりました",
+    "hint": "この行から始まる引数の } を忘れています。",
+    "token": null,
+    "near": null,
+    "raw": "! File ended while scanning use of \\frac .\n<inserted text>\n                \\par\n<*> missing-brace.tex\n\nI suspect you have forgotten a `}', causing me\nto read past where you wanted me to stop.\nI'll try to recover; but if the error is serious,\nyou'd better type `E' or `X' now and fix your file.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-brace.tex",
+    "line": 3,
+    "title": "処理を続けられず、中断しました",
+    "hint": "この前に出ているエラーが原因です。先にそちらを直してください。",
+    "token": null,
+    "near": null,
+    "raw": "! Emergency stop.\n<*> missing-brace.tex\n\n*** (job aborted, no legal \\end found)",
+    "untranslated": false
+  }
+]

@@ -1,0 +1,90 @@
+Initial Win CP for (console input, console output, system): (CP65001, CP65001, CP65001)
+I changed them all to CP65001
+Rc files read:
+  NONE
+Latexmk: This is Latexmk, John Collins, 27 Dec. 2024. Version 4.86a.
+No existing .aux file, so I'll make a simple one, and require run of *latex.
+Latexmk: applying rule 'latex'...
+Rule 'latex':  Reasons for rerun
+Category 'other':
+  Rerun of 'latex' forced or previously required:
+    Reason or flag: 'Initial setup'
+
+------------
+Run number 1 of rule 'latex'
+------------
+------------
+Running 'uplatex  -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -recorder -output-directory="out"  "unicode.tex"'
+------------
+This is e-upTeX, Version 3.141592653-p4.1.2-u2.00-250202-2.6 (utf8.uptex) (TeX Live 2025) (preloaded format=uplatex)
+ \write18 enabled.
+entering extended mode
+(./unicode.tex
+pLaTeX2e <2023-02-14u04>+1, based on
+LaTeX2e <2024-11-01> patch level 2
+L3 programming layer <2025-04-29>
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jsarticle.cls
+Document Class: jsarticle 2025/04/27 jsclasses (okumura, texjporg)
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jslogo.sty))
+(c:/texlive/2025/texmf-dist/tex/latex/l3backend/l3backend-dvipdfmx.def)
+(out/unicode.aux)name = nosuchfont, rootname = nosuchfont, pointsize = 
+mktexmf: empty or non-existent rootfile!
+
+kpathsea: Running mktexmf nosuchfont.mf
+
+The command name is C:\texlive\2025\bin\windows\mktexmf
+Cannot find nosuchfont.mf.
+
+./unicode.tex:5: Font \nofont=nosuchfont not loadable: Metric (TFM/OFM) file no
+t found.
+<to be read again> 
+                   \relax 
+l.5 \newfont{\nofont}{nosuchfont}
+                                 
+
+[1] (out/unicode.aux) )
+(see the transcript file for additional information)
+Output written on out/unicode.dvi (1 page, 332 bytes).
+SyncTeX written on out/unicode.synctex.gz.
+
+Transcript written on out/unicode.log.
+
+kpathsea: Running mktextfm nosuchfont
+
+The command name is C:\texlive\2025\bin\windows\mktextfm
+kpathsea: Appending font creation commands to out/missfont.log.
+Latexmk: Moving 'out/unicode.dvi' to 'pdf/unicode.dvi'
+Latexmk: Moving 'out/unicode.synctex.gz' to 'pdf/unicode.synctex.gz'
+Latexmk: Getting log file 'out/unicode.log'
+Latexmk: Examining 'out/unicode.fls'
+Latexmk: Examining 'out/unicode.log'
+Latexmk: Log file says output to 'out/unicode.dvi'
+Latexmk: applying rule 'dvipdf'...
+Rule 'dvipdf':  Reasons for rerun
+Changed files or newly in use/created:
+  pdf/unicode.dvi
+Category 'changed_source_rules':
+  latex
+Category 'no_dest':
+  dvipdf
+
+------------
+Run number 1 of rule 'dvipdf'
+------------
+------------
+Running 'dvipdfmx  -o "pdf/unicode.pdf" "pdf/unicode.dvi"'
+------------
+pdf/unicode.dvi -> pdf/unicode.pdf
+[1
+dvipdfmx:warning: No character mapping available.
+ CMap name: UniJIS2004-UTF16-H
+ input str: <d83dde>
+]
+5523 bytes written
+Latexmk: Errors, in force_mode: so I tried finishing targets
+Collected error summary (may duplicate other messages):
+  latex: Command for 'latex' gave return code 1
+      Refer to 'out/unicode.log' and/or above output for details
+
+C:\texlive\2025\bin\windows\runscript.tlu:933: command failed with exit code 12:
+perl.exe c:\texlive\2025\texmf-dist\scripts\latexmk\latexmk.pl -f -pdfdvi -e $latex='uplatex' -e "$dvipdf='dvipdfmx %O -o %D %S'" -e "$bibtex='pbibtex %O %S'" -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -emulate-aux-dir -auxdir=out -outdir=pdf unicode.tex

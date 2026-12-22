@@ -1,0 +1,18 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "warning",
+    "source": "LaTeX",
+    "file": "font-shape.tex",
+    "line": 5,
+    "title": "フォントの書体「OT1/cmr/bx/sc」が無いため、別の書体で代用します",
+    "hint": "太字と斜体・小型大文字などの組み合わせが、そのフォントに用意されていません。見た目に問題が無ければ、そのままで構いません。",
+    "token": null,
+    "near": null,
+    "raw": "LaTeX Font Warning: Font shape `OT1/cmr/bx/sc' undefined\n(Font)              using `OT1/cmr/bx/n' instead on input line 5.",
+    "untranslated": false
+  }
+]

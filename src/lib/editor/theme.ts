@@ -94,6 +94,15 @@ export const editorTheme = EditorView.theme(
       color: 'var(--fg)',
       border: '1px solid var(--border)',
     },
+    '.cm-tooltip-lint': {
+      maxWidth: '520px',
+      fontFamily: 'var(--font-mixed)',
+      fontSize: '13px',
+    },
+    '.cm-problem-hint': {
+      marginTop: '2px',
+      color: 'var(--fg-muted)',
+    },
   },
   { dark: true },
 )

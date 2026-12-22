@@ -1,9 +1,10 @@
 // 開いているフォルダとファイルの状態（SPEC.md §4.1）。
 
-import { EditorState, Text, Transaction } from '@codemirror/state'
+import { EditorState, Text, Transaction, type TransactionSpec } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { ask, message, open } from '@tauri-apps/plugin-dialog'
 import { SvelteMap, SvelteSet } from 'svelte/reactivity'
+import { problemPosition, showProblems } from './editor/diagnostics'
 import { createEditorState, DEFAULT_EDITOR_OPTIONS, type EditorOptions } from './editor/setup'
 import { minimalReplace } from './editor/textDiff'
 import { decideExternalChange } from './externalChange'
@@ -66,6 +67,8 @@ export class Doc {
   /** 表示中ならそのビュー */
   view: EditorView | null = null
   scrollTop = 0
+  /** 波線を付けた問題の一覧（ファイルを問わず、ビルドの結果全体） */
+  #problems: ipc.Problem[] = []
   /** 次に表示したときに画面の中央へ出す位置（表示していないときに reveal された） */
   pendingReveal: number | null = null
 
@@ -135,6 +138,30 @@ export class Doc {
     }
   }
 
+  /** ビルドの結果のうち、このファイルのものに波線を付ける。同じ結果なら何もしない（編集でずれた波線を戻さない） */
+  showProblems(problems: ipc.Problem[]) {
+    if (this.#problems === problems) return
+    this.#problems = problems
+    const key = pathKey(this.path)
+    this.#apply(showProblems(this.current, problems.filter((p) => p.file !== null && pathKey(p.file) === key)))
+  }
+
+  /** 問題の場所へカーソルを移す */
+  revealProblem(problem: ipc.Problem) {
+    const position = problemPosition(this.current, problem)
+    if (position === null) {
+      if (problem.line !== null) this.reveal(problem.line)
+      return
+    }
+    const line = this.current.doc.lineAt(position)
+    this.reveal(line.number, position - line.from)
+  }
+
+  #apply(spec: TransactionSpec) {
+    if (this.view) this.view.dispatch(spec)
+    else this.state = this.state.update(spec).state
+  }
+
   get current(): EditorState {
     return this.view?.state ?? this.state
   }
@@ -153,12 +180,7 @@ export class Doc {
   replaceContent(text: string) {
     const change = minimalReplace(this.current.doc.toString(), text)
     if (change) {
-      const spec = {
-        changes: change,
-        annotations: Transaction.userEvent.of('external'),
-      }
-      if (this.view) this.view.dispatch(spec)
-      else this.state = this.state.update(spec).state
+      this.#apply({ changes: change, annotations: Transaction.userEvent.of('external') })
     }
     this.markSaved(this.current.doc)
   }

@@ -1,0 +1,113 @@
+Initial Win CP for (console input, console output, system): (CP65001, CP65001, CP65001)
+I changed them all to CP65001
+Rc files read:
+  NONE
+Latexmk: This is Latexmk, John Collins, 27 Dec. 2024. Version 4.86a.
+No existing .aux file, so I'll make a simple one, and require run of *latex.
+Latexmk: applying rule 'latex'...
+Rule 'latex':  Reasons for rerun
+Category 'other':
+  Rerun of 'latex' forced or previously required:
+    Reason or flag: 'Initial setup'
+
+------------
+Run number 1 of rule 'latex'
+------------
+------------
+Running 'uplatex  -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -recorder -output-directory="out"  "image-not-found.tex"'
+------------
+This is e-upTeX, Version 3.141592653-p4.1.2-u2.00-250202-2.6 (utf8.uptex) (TeX Live 2025) (preloaded format=uplatex)
+ \write18 enabled.
+entering extended mode
+(./image-not-found.tex
+pLaTeX2e <2023-02-14u04>+1, based on
+LaTeX2e <2024-11-01> patch level 2
+L3 programming layer <2025-04-29>
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jsarticle.cls
+Document Class: jsarticle 2025/04/27 jsclasses (okumura, texjporg)
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jslogo.sty))
+(c:/texlive/2025/texmf-dist/tex/latex/graphics/graphicx.sty
+(c:/texlive/2025/texmf-dist/tex/latex/graphics/keyval.sty)
+(c:/texlive/2025/texmf-dist/tex/latex/graphics/graphics.sty
+(c:/texlive/2025/texmf-dist/tex/latex/graphics/trig.sty)
+(c:/texlive/2025/texmf-dist/tex/latex/graphics-cfg/graphics.cfg)
+(c:/texlive/2025/texmf-dist/tex/latex/graphics-def/dvipdfmx.def)))
+(c:/texlive/2025/texmf-dist/tex/latex/l3backend/l3backend-dvipdfmx.def)
+(out/image-not-found.aux)! extractbb ERROR: Cannot find input file: 無い図.pdf 
+
+stack traceback:
+	c:/texlive/2025/texmf-dist/scripts/extractbb/extractbb.lua:178: in upvalue 'resolve_input_name'
+	c:/texlive/2025/texmf-dist/scripts/extractbb/extractbb.lua:259: in global 'open_image'
+	c:/texlive/2025/texmf-dist/scripts/extractbb/extractbb.lua:508: in main chunk
+	[C]: in function 'dofile'
+	C:\texlive\2025\bin\windows\runscript.tlu:943: in function <C:\texlive\2025\bin\windows\runscript.tlu:484>
+	[C]: in function 'pcall'
+	C:\texlive\2025\bin\windows\runscript.tlu:950: in main chunk
+
+
+LaTeX Warning: File `無い図.pdf' not found on input line 4.
+
+
+./image-not-found.tex:4: LaTeX Error: Cannot determine size of graphic in 無
+い図.xbb (no BoundingBox).
+
+See the LaTeX manual or LaTeX Companion for explanation.
+Type  H <return>  for immediate help.
+ ...                                              
+                                                  
+l.4 \includegraphics{無い図.pdf}
+                                   
+
+./image-not-found.tex:6: LaTeX Error: File `無い写真' not found.
+
+See the LaTeX manual or LaTeX Companion for explanation.
+Type  H <return>  for immediate help.
+ ...                                              
+                                                  
+l.6 \includegraphics{無い写真}
+                                  
+
+[1] (out/image-not-found.aux) )
+(see the transcript file for additional information)
+Output written on out/image-not-found.dvi (1 page, 340 bytes).
+SyncTeX written on out/image-not-found.synctex.gz.
+
+Transcript written on out/image-not-found.log.
+Latexmk: Moving 'out/image-not-found.dvi' to 'pdf/image-not-found.dvi'
+Latexmk: Moving 'out/image-not-found.synctex.gz' to 'pdf/image-not-found.synctex.gz'
+Latexmk: Getting log file 'out/image-not-found.log'
+Latexmk: Examining 'out/image-not-found.fls'
+Latexmk: Examining 'out/image-not-found.log'
+Latexmk: Missing input file '無い図.pdf' (or dependence on it) from following:
+  LaTeX Warning: File `無い図.pdf' not found on input line 4.
+Latexmk: Missing input file '無い写真' (or dependence on it) from following:
+  ./image-not-found.tex:6: LaTeX Error: File `無い写真' not found.
+Latexmk: Log file says output to 'out/image-not-found.dvi'
+Latexmk: applying rule 'dvipdf'...
+Rule 'dvipdf':  Reasons for rerun
+Changed files or newly in use/created:
+  pdf/image-not-found.dvi
+Category 'changed_source_rules':
+  latex
+Category 'no_dest':
+  dvipdf
+
+------------
+Run number 1 of rule 'dvipdf'
+------------
+------------
+Running 'dvipdfmx  -o "pdf/image-not-found.pdf" "pdf/image-not-found.dvi"'
+------------
+pdf/image-not-found.dvi -> pdf/image-not-found.pdf
+[1
+dvipdfmx:fatal: Image inclusion failed. Could not find file: 無い図.pdf
+
+No output PDF file written.
+Latexmk: Errors, in force_mode: so I tried finishing targets
+Collected error summary (may duplicate other messages):
+  dvipdf: Command for 'dvipdf' gave return code 256
+  latex: Command for 'latex' gave return code 1
+      Refer to 'out/image-not-found.log' and/or above output for details
+
+C:\texlive\2025\bin\windows\runscript.tlu:933: command failed with exit code 12:
+perl.exe c:\texlive\2025\texmf-dist\scripts\latexmk\latexmk.pl -f -pdfdvi -e $latex='uplatex' -e "$dvipdf='dvipdfmx %O -o %D %S'" -e "$bibtex='pbibtex %O %S'" -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -emulate-aux-dir -auxdir=out -outdir=pdf image-not-found.tex

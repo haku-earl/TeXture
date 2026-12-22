@@ -4,7 +4,7 @@ import type { UnlistenFn } from '@tauri-apps/api/event'
 import * as ipc from '../ipc'
 import { basename, isEditable, pathKey, relativeTo } from '../paths'
 import type { Doc, Workspace } from '../workspace.svelte'
-import { finishedSummary } from './logText'
+import { finishedSummary, untranslatedSummary } from './logText'
 
 /** フォルダごとに、利用者が選んだルートファイルを覚えておくキー */
 const ROOT_KEY_PREFIX = 'texture.rootFile:'
@@ -51,6 +51,8 @@ export class BuildController {
   current = $state.raw<ipc.BuildStarted | null>(null)
   result = $state.raw<ipc.BuildFinished | null>(null)
   log = $state.raw<LogEntry[]>([])
+  /** 直近に終わったビルドのエラーと警告（ビルド中は前のものを残す） */
+  problems = $state.raw<ipc.Problem[]>([])
   /** ツールバーで選んだレシピ。null なら自動（マジックコメント → 既定のレシピ） */
   recipe = $state<string | null>(null)
   /** 選べるレシピの名前 */
@@ -132,6 +134,11 @@ export class BuildController {
     }
   }
 
+  /** フォルダを開き直したとき */
+  clearProblems() {
+    this.problems = []
+  }
+
   async cancel() {
     await ipc.cancelBuild()
   }
@@ -197,6 +204,7 @@ export class BuildController {
     this.current = null
     this.result = null
     this.phase = 'error'
+    this.problems = []
     this.log = [{ stream: 'info', text: `✖ ${message}` }]
     this.#options.onFailure()
   }
@@ -222,7 +230,9 @@ export class BuildController {
     if (e.id !== this.current?.id) return
     this.result = e
     this.phase = e.status
-    this.log = this.log.concat({ stream: 'info', text: finishedSummary(e) })
+    if (e.status !== 'cancelled') this.problems = e.problems
+    const info = [untranslatedSummary(e.problems), finishedSummary(e)].filter((text) => text !== null)
+    this.log = this.log.concat(info.map((text) => ({ stream: 'info', text })))
     if (e.status === 'failure' || e.status === 'error') this.#options.onFailure()
     this.#options.onFinished(e, this.current.root)
   }

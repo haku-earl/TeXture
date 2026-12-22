@@ -1,0 +1,174 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "misc.tex",
+    "line": 3,
+    "title": "上付き文字（^）が続けて 2 つあります",
+    "hint": "x^{1^2} や {x^1}^2 のように、{ } でまとまりを示してください。",
+    "token": null,
+    "near": "$x^1^",
+    "raw": "./misc.tex:3: Double superscript.\nl.3 $x^1^\n         2$ と $y_1_2$\nI treat `x^1^2' essentially like `x^1{}^2'.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "misc.tex",
+    "line": 3,
+    "title": "下付き文字（_）が続けて 2 つあります",
+    "hint": "x_{1_2} や x_{12} のように、{ } でまとまりを示してください。",
+    "token": null,
+    "near": "$x^1^2$ と $y_1_",
+    "raw": "./misc.tex:3: Double subscript.\nl.3 $x^1^2$ と $y_1_\n                     2$\nI treat `x_1_2' essentially like `x_1{}_2'.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "misc.tex",
+    "line": 7,
+    "title": "\\item がありません",
+    "hint": "箇条書きの環境の中は \\item から始めてください。中身が空の環境もこのエラーになります。",
+    "token": null,
+    "near": "\\end{itemize}",
+    "raw": "./misc.tex:7: LaTeX Error: Something's wrong--perhaps a missing \\item.\n\nSee the LaTeX manual or LaTeX Companion for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.7 \\end{itemize}\n\nTry typing  <return>  to proceed.\nIf that doesn't work, type  X <return>  to quit.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "misc.tex",
+    "line": 10,
+    "title": "改行 \\\\ の前に文字がありません",
+    "hint": "段落の始まりや空行の後に \\\\ は書けません。間隔を空けるには \\vspace を使ってください。",
+    "token": null,
+    "near": null,
+    "raw": "./misc.tex:10: LaTeX Error: There's no line here to end.\n\nSee the LaTeX manual or LaTeX Companion for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.10\n\nYour command was ignored.\nType  I <command> <return>  to replace it with another command,\nor  <return>  to continue without it.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "misc.tex",
+    "line": 11,
+    "title": "\\verb が行の中で閉じられていません",
+    "hint": "\\verb|...| のように、同じ記号で囲んで 1 行に収めてください。ほかのコマンドの引数の中では \\verb を使えません。",
+    "token": null,
+    "near": "\\verb|閉じていない",
+    "raw": "./misc.tex:11: LaTeX Error: \\verb ended by end of line.\n\nSee the LaTeX manual or LaTeX Companion for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.11 \\verb|閉じていない\n\nTry typing  <return>  to proceed.\nIf that doesn't work, type  X <return>  to quit.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "misc.tex",
+    "line": 13,
+    "title": "長さの単位がありません",
+    "hint": "10pt、5mm、2zw のように、数の後に単位を付けてください。",
+    "token": null,
+    "near": "\\hspace{10}",
+    "raw": "./misc.tex:13: Illegal unit of measure (pt inserted).\n<to be read again>\n                   \\relax\nl.13 \\hspace{10}\n\nDimensions can be in units of em, ex, zw, zh, in, pt, pc,\ncm, mm, dd, cc, bp, H, Q, or sp; but yours is a new one!\nI'll assume that you meant to say pt, for printer's points.\nTo recover gracefully from this error, it's best to\ndelete the erroneous units; e.g., type `2' to delete\ntwo letters. (See Chapter 27 of The TeXbook.)",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "misc.tex",
+    "line": 15,
+    "title": "カウンタ「nocounter」が定義されていません",
+    "hint": "カウンタ名の綴りを確認するか、\\newcounter で定義してください。",
+    "token": null,
+    "near": "\\setcounter{nocounter}{1}",
+    "raw": "./misc.tex:15: LaTeX Error: No counter 'nocounter' defined.\n\nSee the LaTeX manual or LaTeX Companion for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.15 \\setcounter{nocounter}{1}\n\nYour command was ignored.\nType  I <command> <return>  to replace it with another command,\nor  <return>  to continue without it.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "misc.tex",
+    "line": 19,
+    "title": "コマンド「\\section」はすでに定義されています",
+    "hint": "別の名前にするか、上書きしてよければ \\renewcommand を使ってください。",
+    "token": null,
+    "near": "\\newcommand{\\section}{}",
+    "raw": "./misc.tex:19: LaTeX Error: Command \\section already defined.\n               Or name \\end... illegal, see p.192 of the manual.\n\nSee the LaTeX manual or LaTeX Companion for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.19 \\newcommand{\\section}{}\n\nYour command was ignored.\nType  I <command> <return>  to replace it with another command,\nor  <return>  to continue without it.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "misc.tex",
+    "line": 23,
+    "title": "数式モードの外で数式用の記号が使われています",
+    "hint": "_ や ^ や \\alpha などは $...$ の中で使ってください。$ の閉じ忘れや、数式の環境の中の空行も確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "./misc.tex:23: Missing $ inserted.\n<inserted text>\n                $\nl.23\n\nI've inserted a begin-math/end-math symbol since I think\nyou left one out. Proceed, with fingers crossed.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "misc.tex",
+    "line": 23,
+    "title": "別行立ての数式が正しく閉じられていません",
+    "hint": "数式の環境の中に空行がないか、$$ や \\] の対応が合っているか確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "./misc.tex:23: Display math should end with $$.\n<to be read again>\n                   \\tex_par:D\nl.23\n\nThe `$' that I just saw supposedly matches a previous `$$'.\nSo I shall assume that you typed `$$' both times.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "misc.tex",
+    "line": 25,
+    "title": "ここでは「\\eqno」を使えません",
+    "hint": "数式用のコマンドを数式の外で使っていないか（またはその逆）、直前のエラーが原因になっていないか確認してください。",
+    "token": null,
+    "near": "\\end{equation}",
+    "raw": "./misc.tex:25: You can't use `\\eqno' in horizontal mode.\n\\eqno ->\\@kernel@eqno\n                      \\aftergroup \\ignorespaces\nl.25 \\end{equation}\n\nSorry, but I'm not programmed to handle this case;\nI'll just pretend that you didn't ask for it.\nIf you're in the wrong mode, you might be able to\nreturn to the right one by typing `I}' or `I$' or `I\\par'.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "misc.tex",
+    "line": 25,
+    "title": "数式モードの外で数式用の記号が使われています",
+    "hint": "_ や ^ や \\alpha などは $...$ の中で使ってください。$ の閉じ忘れや、数式の環境の中の空行も確認してください。",
+    "token": null,
+    "near": "\\end{equation}",
+    "raw": "./misc.tex:25: Missing $ inserted.\n<inserted text>\n                $\nl.25 \\end{equation}\n\nI've inserted something that you may have forgotten.\n(See the <inserted text> above.)\nWith luck, this will get me unwedged. But if you\nreally didn't forget anything, try typing `2' now; then\nmy insertion and my current dilemma will both disappear.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "misc.tex",
+    "line": 25,
+    "title": "別行立ての数式が正しく閉じられていません",
+    "hint": "数式の環境の中に空行がないか、$$ や \\] の対応が合っているか確認してください。",
+    "token": null,
+    "near": "\\end{equation}",
+    "raw": "./misc.tex:25: Display math should end with $$.\n<to be read again>\n                   \\endgroup\nl.25 \\end{equation}\n\nThe `$' that I just saw supposedly matches a previous `$$'.\nSo I shall assume that you typed `$$' both times.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "misc.tex",
+    "line": 27,
+    "title": "プリアンブル（\\begin{document} より前）でしか使えないコマンドです",
+    "hint": "\\usepackage などは \\begin{document} より前に書いてください。",
+    "token": null,
+    "near": "\\usepackage",
+    "raw": "./misc.tex:27: LaTeX Error: Can be used only in preamble.\n\nSee the LaTeX manual or LaTeX Companion for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.27 \\usepackage\n                {color}\nYour command was ignored.\nType  I <command> <return>  to replace it with another command,\nor  <return>  to continue without it.",
+    "untranslated": false
+  }
+]

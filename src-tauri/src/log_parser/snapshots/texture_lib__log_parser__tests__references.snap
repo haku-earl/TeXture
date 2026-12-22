@@ -1,0 +1,54 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "warning",
+    "source": "LaTeX",
+    "file": "references.tex",
+    "line": 5,
+    "title": "ラベル「sec:a」が 2 回以上定義されています",
+    "hint": "どちらかの名前を変えてください。このままでは、参照がどちらを指すか分かりません。",
+    "token": null,
+    "near": null,
+    "raw": "LaTeX Warning: Label `sec:a' multiply defined.",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "LaTeX",
+    "file": "references.tex",
+    "line": 4,
+    "title": "参照先のラベル「fig:none」がありません",
+    "hint": "ラベルの綴りと、\\label{fig:none} があるかを確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "LaTeX Warning: Reference `fig:none' on page 1 undefined on input line 4.",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "LaTeX",
+    "file": "references.tex",
+    "line": 4,
+    "title": "文献「nokey」がありません",
+    "hint": "文献のキーの綴りと、.bib ファイルまたは \\bibitem に「nokey」があるかを確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "LaTeX Warning: Citation `nokey' on page 1 undefined on input line 4.",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "LaTeX",
+    "file": "references.tex",
+    "line": 7,
+    "title": "参照先のラベル「tab:none」がありません",
+    "hint": "ラベルの綴りと、\\label{tab:none} があるかを確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "LaTeX Warning: Reference `tab:none' on page 1 undefined on input line 7.",
+    "untranslated": false
+  }
+]

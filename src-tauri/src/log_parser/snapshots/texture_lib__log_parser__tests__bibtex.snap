@@ -1,0 +1,54 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "BibTeX",
+    "file": "broken.bib",
+    "line": 10,
+    "title": "文献の書き方が正しくありません（, か } が必要です）",
+    "hint": "すぐ前の行の終わりの , を忘れていないか、{ } や \" \" が閉じられているか確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "I was expecting a `,' or a `}'---line 10 of file broken.bib",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "BibTeX",
+    "file": "broken.bib",
+    "line": 8,
+    "title": "文献「broken」に title がありません",
+    "hint": null,
+    "token": null,
+    "near": null,
+    "raw": "Warning--empty title in broken",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "BibTeX",
+    "file": "broken.bib",
+    "line": 8,
+    "title": "文献「broken」に journal がありません",
+    "hint": null,
+    "token": null,
+    "near": null,
+    "raw": "Warning--empty journal in broken",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "BibTeX",
+    "file": "broken.bib",
+    "line": 8,
+    "title": "文献「broken」に year がありません",
+    "hint": null,
+    "token": null,
+    "near": null,
+    "raw": "Warning--empty year in broken",
+    "untranslated": false
+  }
+]

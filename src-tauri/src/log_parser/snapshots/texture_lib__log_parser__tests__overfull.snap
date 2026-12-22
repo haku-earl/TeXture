@@ -1,0 +1,66 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "layout",
+    "source": "TeX",
+    "file": "overfull.tex",
+    "line": 3,
+    "title": "行が右に 146.9pt はみ出しています",
+    "hint": "長い英単語・URL・数式・画像が原因のことが多いです。改行できる位置を作るか、画像や表の幅を小さくしてください。",
+    "token": null,
+    "near": null,
+    "raw": "Overfull \\hbox (146.90552pt too wide) in paragraph at lines 3--4\n[]\n []",
+    "untranslated": false
+  },
+  {
+    "severity": "layout",
+    "source": "TeX",
+    "file": "overfull.tex",
+    "line": 5,
+    "title": "行の文字の間隔が広くなりすぎています",
+    "hint": "段落の終わりの \\\\ が原因のことが多いです（段落を分けるには空行を使います）。見た目に問題が無ければ、そのままで構いません。",
+    "token": null,
+    "near": null,
+    "raw": "Underfull \\hbox (badness 10000) detected at line 5\n\\JY2/mc/m/n/10 短い\n []",
+    "untranslated": false
+  },
+  {
+    "severity": "layout",
+    "source": "TeX",
+    "file": "overfull.tex",
+    "line": 8,
+    "title": "行が右に 35.1pt はみ出しています",
+    "hint": "長い英単語・URL・数式・画像が原因のことが多いです。改行できる位置を作るか、画像や表の幅を小さくしてください。",
+    "token": null,
+    "near": null,
+    "raw": "Overfull \\hbox (35.17801pt too wide) in paragraph at lines 8--9\n[]\\OT1/cmr/m/n/10 Incomprehensibilities\n []",
+    "untranslated": false
+  },
+  {
+    "severity": "layout",
+    "source": "TeX",
+    "file": "overfull.tex",
+    "line": 8,
+    "title": "行の文字の間隔が広くなりすぎています",
+    "hint": "段落の終わりの \\\\ が原因のことが多いです（段落を分けるには空行を使います）。見た目に問題が無ければ、そのままで構いません。",
+    "token": null,
+    "near": null,
+    "raw": "Underfull \\hbox (badness 10000) in paragraph at lines 8--9\n\\OT1/cmr/m/n/10 in-ter-na-tion-\n []",
+    "untranslated": false
+  },
+  {
+    "severity": "layout",
+    "source": "TeX",
+    "file": "overfull.tex",
+    "line": 11,
+    "title": "ページや箱の中身が下に 30.1pt はみ出しています",
+    "hint": "図や表を小さくするか、途中で改ページしてください。",
+    "token": null,
+    "near": null,
+    "raw": "Overfull \\vbox (30.1372pt too high) detected at line 11\n []",
+    "untranslated": false
+  }
+]

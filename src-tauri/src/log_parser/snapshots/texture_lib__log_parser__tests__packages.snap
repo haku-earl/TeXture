@@ -1,0 +1,198 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "keyval",
+    "file": "packages.tex",
+    "line": 5,
+    "title": "オプション「nosuchoption」はありません",
+    "hint": "オプションの綴りを確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "c:/texlive/2025/texmf-dist/tex/latex/geometry/geometry.sty:1005: Package keyval Error: nosuchoption undefined.\n\nSee the keyval package documentation for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.1005 \\ProcessOptionsKV[p]{Gm}\n                               %\nTry typing  <return>  to proceed.\nIf that doesn't work, type  X <return>  to quit.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "xcolor",
+    "file": "packages.tex",
+    "line": 8,
+    "title": "色「nosuchcolor」が定義されていません",
+    "hint": "色の名前の綴りを確認するか、\\definecolor で定義してください。",
+    "token": null,
+    "near": "\\color{nosuchcolor}",
+    "raw": "./packages.tex:8: Package xcolor Error: Undefined color `nosuchcolor'.\n\nSee the xcolor package documentation for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.8 \\color{nosuchcolor}\n                       色\nTry typing  <return>  to proceed.\nIf that doesn't work, type  X <return>  to quit.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "packages.tex",
+    "line": 12,
+    "title": "「\\align」の引数が閉じられないまま、段落が終わりました",
+    "hint": "この空行より前に } の閉じ忘れがないか確認してください。数式の環境の中に空行があるときも、このエラーになります。",
+    "token": null,
+    "near": null,
+    "raw": "./packages.tex:12: Paragraph ended before \\align was complete.\n<to be read again>\n                   \\par\nl.12\n\nI suspect you've forgotten a `}', causing me to apply this\ncontrol sequence to too much text. How can we recover?\nMy plan is to forget the whole thing and hope for the best.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "packages.tex",
+    "line": 12,
+    "title": "数式モードの外で数式用の記号が使われています",
+    "hint": "_ や ^ や \\alpha などは $...$ の中で使ってください。$ の閉じ忘れや、数式の環境の中の空行も確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "./packages.tex:12: Missing $ inserted.\n<inserted text>\n                $\nl.12\n\nI've inserted a begin-math/end-math symbol since I think\nyou left one out. Proceed, with fingers crossed.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "packages.tex",
+    "line": 12,
+    "title": "環境やグループが閉じられていません",
+    "hint": "直前の \\begin と \\end、{ と } の対応を確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "./packages.tex:12: Missing \\endgroup inserted.\n<inserted text>\n                \\endgroup\nl.12\n\nI've inserted something that you may have forgotten.\n(See the <inserted text> above.)\nWith luck, this will get me unwedged. But if you\nreally didn't forget anything, try typing `2' now; then\nmy insertion and my current dilemma will both disappear.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "packages.tex",
+    "line": 12,
+    "title": "別行立ての数式が正しく閉じられていません",
+    "hint": "数式の環境の中に空行がないか、$$ や \\] の対応が合っているか確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "./packages.tex:12: Display math should end with $$.\n<to be read again>\n                   \\tex_par:D\nl.12\n\nThe `$' that I just saw supposedly matches a previous `$$'.\nSo I shall assume that you typed `$$' both times.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "packages.tex",
+    "line": 13,
+    "title": "& は表や数式の位置合わせの中でしか使えません",
+    "hint": "文字として & を出すには \\& と書きます。",
+    "token": null,
+    "near": "  c &",
+    "raw": "./packages.tex:13: Misplaced alignment tab character &.\nl.13   c &\n          = d\nI can't figure out why you would want to use a tab mark\nhere. If you just want an ampersand, the remedy is\nsimple: Just type `I\\&' now. But if some right brace\nup above has ended a previous alignment prematurely,\nyou're probably due for more error messages, and you\nmight try typing `S' now just to see what is salvageable.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "packages.tex",
+    "line": 14,
+    "title": "表や数式の区切りの位置が正しくありません",
+    "hint": "\\hline や \\\\ の位置、直前の行の \\\\ の書き忘れを確認してください。直前のエラーが原因のこともあります。",
+    "token": null,
+    "near": "\\end{align}",
+    "raw": "./packages.tex:14: Misplaced \\cr.\n\\math@cr@@@ ->\\cr\n\nl.14 \\end{align}\n\nI can't figure out why you would want to use a tab mark\nor \\cr or \\span just now. If something like a right brace\nup above has ended a previous alignment prematurely,\nyou're probably due for more error messages, and you\nmight try typing `S' now just to see what is salvageable.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "packages.tex",
+    "line": 14,
+    "title": "余分な } があるか、数式や環境が閉じられていません",
+    "hint": "この行の { と } の対応と、$ や \\right の閉じ忘れを確認してください。",
+    "token": null,
+    "near": "\\end{align}",
+    "raw": "./packages.tex:14: Extra }, or forgotten \\endgroup.\n\\endalign ->\\math@cr \\black@ \\totwidth@ \\egroup\n                                                \\ifingather@ \\restorealignst...\nl.14 \\end{align}\n\nI've deleted a group-closing symbol because it seems to be\nspurious, as in `$x}$'. But perhaps the } is legitimate and\nyou forgot something else, as in `\\hbox{$x}'. In such cases\nthe way to recover is to insert both the forgotten and the\ndeleted material, e.g., by typing `I$}'.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "packages.tex",
+    "line": 14,
+    "title": "数式モードの外で数式用の記号が使われています",
+    "hint": "_ や ^ や \\alpha などは $...$ の中で使ってください。$ の閉じ忘れや、数式の環境の中の空行も確認してください。",
+    "token": null,
+    "near": "\\end{align}",
+    "raw": "./packages.tex:14: Missing $ inserted.\n<inserted text>\n                $\nl.14 \\end{align}\n\nI've inserted something that you may have forgotten.\n(See the <inserted text> above.)\nWith luck, this will get me unwedged. But if you\nreally didn't forget anything, try typing `2' now; then\nmy insertion and my current dilemma will both disappear.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "packages.tex",
+    "line": 14,
+    "title": "別行立ての数式が正しく閉じられていません",
+    "hint": "数式の環境の中に空行がないか、$$ や \\] の対応が合っているか確認してください。",
+    "token": null,
+    "near": "\\end{align}",
+    "raw": "./packages.tex:14: Display math should end with $$.\n<to be read again>\n                   \\endgroup\nl.14 \\end{align}\n\nThe `$' that I just saw supposedly matches a previous `$$'.\nSo I shall assume that you typed `$$' both times.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "tikz",
+    "file": "packages.tex",
+    "line": 18,
+    "title": "TikZ のパスの終わりが見つかりません",
+    "hint": "\\draw や \\node などの行の終わりに ; を付け忘れていないか確認してください。",
+    "token": null,
+    "near": "\\end{tikzpicture}",
+    "raw": "./packages.tex:18: Package tikz Error: Giving up on this path. Did you forget a semicolon?.\n\nSee the tikz package documentation for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.18 \\end{tikzpicture}\n\nThis error message was generated by an \\errmessage\ncommand, so I can't give any explicit help.\nPretend that you're Hercule Poirot: Examine all clues,\nand deduce the truth by order and method.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "pgfkeys",
+    "file": "packages.tex",
+    "line": 21,
+    "title": "オプション「nosuchkey」はありません",
+    "hint": "オプションの綴りを確認してください。TikZ では、必要なライブラリ（\\usetikzlibrary）が読み込まれているかも確認してください。",
+    "token": null,
+    "near": "  \\draw[nosuchkey]",
+    "raw": "./packages.tex:21: Package pgfkeys Error: I do not know the key '/tikz/nosuchkey' and I am going to ignore it. Perhaps you misspelled it.\n\nSee the pgfkeys package documentation for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.21   \\draw[nosuchkey]\n                        (0, 0) -- (a);\n(That was another \\errmessage.)",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "pgf",
+    "file": "packages.tex",
+    "line": 21,
+    "title": "ノード「a」がありません",
+    "hint": "ノードの名前の綴りと、\\node (名前) … が使う場所より前にあるかを確認してください。座標なら (0, 0) のように書きます。",
+    "token": null,
+    "near": "  \\draw[nosuchkey] (0, 0) -- (a)",
+    "raw": "./packages.tex:21: Package pgf Error: No shape named `a' is known.\n\nSee the pgf package documentation for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.21   \\draw[nosuchkey] (0, 0) -- (a)\n                                     ;\n(That was another \\errmessage.)",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "LaTeX",
+    "file": "packages.tex",
+    "line": 4,
+    "title": "パッケージ「xcolor」は読み込み済みのため、オプション「dvipdfmx」は使われません",
+    "hint": "\\documentclass のオプションに同じものがあれば、そのままで構いません。",
+    "token": null,
+    "near": null,
+    "raw": "LaTeX Warning: Package \"xcolor\" has already been loaded: ignoring load-time\n(LaTeX)        option \"dvipdfmx\".",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "hyperref",
+    "file": "packages.tex",
+    "line": 24,
+    "title": "見出しの中の「math shift」は、PDF のしおりに入れられません",
+    "hint": "本文には影響しません。気になるときは \\texorpdfstring{本文用}{しおり用} を使ってください。",
+    "token": null,
+    "near": null,
+    "raw": "Package hyperref Warning: Token not allowed in a PDF string (Unicode):\n(hyperref)                removing `math shift' on input line 24.",
+    "untranslated": false
+  }
+]

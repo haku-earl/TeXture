@@ -138,6 +138,29 @@ export interface BuildLog {
 
 export type BuildStatus = 'success' | 'failure' | 'cancelled' | 'error'
 
+export type ProblemSeverity = 'error' | 'warning' | 'layout'
+
+/** ログから取り出したエラーや警告（src-tauri/src/log_parser/） */
+export interface Problem {
+  /** layout は体裁の問題（Overfull / Underfull） */
+  severity: ProblemSeverity
+  /** メッセージを出したもの（"LaTeX"、パッケージ名、"dvipdfmx" など） */
+  source: string
+  file: string | null
+  /** 1 から数えた行 */
+  line: number | null
+  title: string
+  hint: string | null
+  /** 問題のコマンド */
+  token: string | null
+  /** 行の中でエラーになったところまでの文字列 */
+  near: string | null
+  /** 原文 */
+  raw: string
+  /** 辞書に無く、原文のままのもの */
+  untranslated: boolean
+}
+
 export interface BuildFinished {
   id: number
   status: BuildStatus
@@ -147,6 +170,8 @@ export interface BuildFinished {
   pdf: string | null
   /** このビルドで PDF が更新されたか */
   pdfUpdated: boolean
+  /** エラー・警告・体裁の問題の順。中止したビルドでは空 */
+  problems: Problem[]
   message: string | null
 }
 

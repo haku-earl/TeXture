@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { BuildFinished } from '../ipc'
-import { classifyLine, finishedSummary, formatDuration } from './logText'
+import type { BuildFinished, Problem } from '../ipc'
+import { classifyLine, finishedSummary, formatDuration, untranslatedSummary } from './logText'
 
 describe('classifyLine', () => {
   it('-file-line-error 形式と ! で始まる行はエラー', () => {
@@ -31,6 +31,7 @@ describe('finishedSummary', () => {
     durationMs: 3210,
     pdf: null,
     pdfUpdated: false,
+    problems: [],
     message: null,
   }
   it('成功', () => {
@@ -50,5 +51,13 @@ describe('finishedSummary', () => {
   it('時間の表示', () => {
     expect(formatDuration(0)).toBe('0.0 秒')
     expect(formatDuration(12345)).toBe('12.3 秒')
+  })
+})
+
+describe('untranslatedSummary', () => {
+  it('辞書に無いものだけを数える', () => {
+    const problems = [true, false, true].map((untranslated) => ({ untranslated }) as Problem)
+    expect(untranslatedSummary(problems)).toContain('2 件')
+    expect(untranslatedSummary([])).toBeNull()
   })
 })

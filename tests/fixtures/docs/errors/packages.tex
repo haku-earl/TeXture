@@ -1,0 +1,25 @@
+\documentclass[uplatex,dvipdfmx]{jsarticle}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage[nosuchoption]{geometry}
+\usepackage{hyperref}
+\begin{document}
+\color{nosuchcolor}色
+
+\begin{align}
+  a &= b \\
+
+  c &= d
+\end{align}
+
+\begin{tikzpicture}
+  \draw (0, 0) -- (1, 1)
+\end{tikzpicture}
+
+\begin{tikzpicture}
+  \draw[nosuchkey] (0, 0) -- (a);
+\end{tikzpicture}
+
+\section{見出し $x$}
+\end{document}

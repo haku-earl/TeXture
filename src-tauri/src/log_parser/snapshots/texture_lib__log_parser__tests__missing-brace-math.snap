@@ -1,0 +1,18 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-brace-math.tex",
+    "line": 3,
+    "title": "閉じ括弧 } が足りません",
+    "hint": "この行までの { と } の対応を確認してください。",
+    "token": null,
+    "near": "面積は $S = a^{2$",
+    "raw": "./missing-brace-math.tex:3: Missing } inserted.\n<inserted text>\n                }\nl.3 面積は $S = a^{2$\n                         です。\nI've inserted something that you may have forgotten.\n(See the <inserted text> above.)\nWith luck, this will get me unwedged. But if you\nreally didn't forget anything, try typing `2' now; then\nmy insertion and my current dilemma will both disappear.",
+    "untranslated": false
+  }
+]

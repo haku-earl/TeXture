@@ -1,0 +1,42 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "inputenc.tex",
+    "line": 4,
+    "title": "文字「✓」（U+2713）は、このエンジンでは使えません",
+    "hint": "日本語の文書は upLaTeX（または LuaLaTeX・XeLaTeX）でビルドしてください。記号は対応するコマンド（\\checkmark など）に置き換えます。",
+    "token": null,
+    "near": "A check mark ✓",
+    "raw": "./inputenc.tex:4: LaTeX Error: Unicode character ✓ (U+2713)\n               not set up for use with LaTeX.\n\nSee the LaTeX manual or LaTeX Companion for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.4 A check mark ✓\n                     and 日本.\nYou may provide a definition with\n\\DeclareUnicodeCharacter",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "inputenc.tex",
+    "line": 4,
+    "title": "文字「日」（U+65E5）は、このエンジンでは使えません",
+    "hint": "日本語の文書は upLaTeX（または LuaLaTeX・XeLaTeX）でビルドしてください。記号は対応するコマンド（\\checkmark など）に置き換えます。",
+    "token": null,
+    "near": "A check mark ✓ and 日",
+    "raw": "./inputenc.tex:4: LaTeX Error: Unicode character 日 (U+65E5)\n               not set up for use with LaTeX.\n\nSee the LaTeX manual or LaTeX Companion for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.4 A check mark ✓ and 日\n                            本.\nYou may provide a definition with\n\\DeclareUnicodeCharacter",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "LaTeX",
+    "file": "inputenc.tex",
+    "line": 4,
+    "title": "文字「本」（U+672C）は、このエンジンでは使えません",
+    "hint": "日本語の文書は upLaTeX（または LuaLaTeX・XeLaTeX）でビルドしてください。記号は対応するコマンド（\\checkmark など）に置き換えます。",
+    "token": null,
+    "near": "A check mark ✓ and 日本",
+    "raw": "./inputenc.tex:4: LaTeX Error: Unicode character 本 (U+672C)\n               not set up for use with LaTeX.\n\nSee the LaTeX manual or LaTeX Companion for explanation.\nType  H <return>  for immediate help.\n ...\n\nl.4 A check mark ✓ and 日本\n                               .\nYou may provide a definition with\n\\DeclareUnicodeCharacter",
+    "untranslated": false
+  }
+]

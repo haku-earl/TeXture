@@ -8,11 +8,12 @@
   import { onMount, untrack } from 'svelte'
   import { BuildController } from './lib/build/build.svelte'
   import BuildLog from './lib/build/BuildLog.svelte'
+  import ProblemsPanel from './lib/build/ProblemsPanel.svelte'
   import RootPicker from './lib/build/RootPicker.svelte'
   import Editor from './lib/editor/Editor.svelte'
   import EditorTabs from './lib/editor/EditorTabs.svelte'
   import FileTree from './lib/files/FileTree.svelte'
-  import { onFsChange, type LoadedConfig } from './lib/ipc'
+  import { onFsChange, type LoadedConfig, type Problem } from './lib/ipc'
   import PaneTabs from './lib/layout/PaneTabs.svelte'
   import { PdfController } from './lib/pdf/pdf.svelte'
   import PdfPane from './lib/pdf/PdfPane.svelte'
@@ -48,8 +49,8 @@
   }
 
   const build = new BuildController(ws, {
-    // ビルドに失敗したら、下部パネルをビルドログに切り替える（問題パネルは P4 で作る）
-    onFailure: () => (bottomTab = 'log'),
+    // ビルドに失敗したら問題パネルを出す。ビルドを始められなかったときは、理由のあるビルドログを出す
+    onFailure: () => (bottomTab = build.problems.length > 0 ? 'problems' : 'log'),
     onConfig: applyConfig,
     // PDF が更新されたら、位置を保って読み直す
     onFinished: (e, root) => pdf.handleBuildFinished(e, root),
@@ -64,7 +65,10 @@
   $effect(() => {
     const folder = ws.root
     untrack(() => {
-      if (shownFolder !== null && folder !== shownFolder) pdf.reset()
+      if (shownFolder !== null && folder !== shownFolder) {
+        pdf.reset()
+        build.clearProblems()
+      }
       shownFolder = folder
     })
   })
@@ -74,6 +78,23 @@
     const path = ws.activePath
     if (path) untrack(() => pdf.followActive(path))
   })
+
+  // ビルドが終わったときとファイルを開いたときに、エディタに波線を付ける
+  $effect(() => {
+    const problems = build.problems
+    const docs = [...ws.docs]
+    untrack(() => docs.forEach((doc) => doc.showProblems(problems)))
+  })
+
+  /** 問題パネルでクリックされた問題の場所を開く */
+  async function openProblem(problem: Problem) {
+    if (!problem.file) return
+    await ws.openFile(problem.file)
+    const doc = ws.findDoc(problem.file)
+    if (!doc || doc !== ws.active) return
+    doc.showProblems(build.problems)
+    doc.revealProblem(problem)
+  }
 
   /** 設定ファイルを読み直す（起動時と、ウィンドウに戻ってきたとき） */
   function reloadConfig() {
@@ -272,14 +293,14 @@
     <PaneTabs
       label="下部パネル"
       tabs={[
-        { id: 'problems', label: '問題' },
+        { id: 'problems', label: build.problems.length > 0 ? `問題 (${build.problems.length})` : '問題' },
         { id: 'log', label: 'ビルドログ' },
       ]}
       bind:active={bottomTab}
     >
       {#snippet children(tab)}
         {#if tab === 'problems'}
-          <p class="placeholder">問題はありません</p>
+          <ProblemsPanel {build} folder={ws.root} onopen={openProblem} />
         {:else}
           <BuildLog {build} />
         {/if}

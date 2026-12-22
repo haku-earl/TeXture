@@ -1,0 +1,42 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "warning",
+    "source": "LaTeX",
+    "file": "bib-not-found.tex",
+    "line": 3,
+    "title": "文献「ok」がありません",
+    "hint": "文献のキーの綴りと、.bib ファイルまたは \\bibitem に「ok」があるかを確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "LaTeX Warning: Citation `ok' on page 1 undefined on input line 3.",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "LaTeX",
+    "file": "bib-not-found.tex",
+    "line": 3,
+    "title": "文献「broken」がありません",
+    "hint": "文献のキーの綴りと、.bib ファイルまたは \\bibitem に「broken」があるかを確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "LaTeX Warning: Citation `broken' on page 1 undefined on input line 3.",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "latexmk",
+    "file": "bib-not-found.tex",
+    "line": 5,
+    "title": "文献ファイル「nobib.bib」が見つかりません",
+    "hint": "\\bibliography に書いた名前の綴りと、ファイルの場所を確認してください。見つかるまで、文献は処理されません。",
+    "token": null,
+    "near": null,
+    "raw": "Bib file(s) not found in search path:\n  nobib.bib",
+    "untranslated": false
+  }
+]

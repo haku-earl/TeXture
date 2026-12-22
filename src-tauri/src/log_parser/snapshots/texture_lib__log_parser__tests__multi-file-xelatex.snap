@@ -1,0 +1,90 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "章/第1章.tex",
+    "line": 3,
+    "title": "未定義のコマンドです",
+    "hint": "コマンド名の綴り、または必要なパッケージ（\\usepackage）が読み込まれているか確認してください。",
+    "token": "\\undefinedinchapter",
+    "near": "\\undefinedinchapter",
+    "raw": "./章/第1章.tex:3: Undefined control sequence.\nl.3 \\undefinedinchapter\n\nThe control sequence at the end of the top line\nof your error message was never \\def'ed. If you have\nmisspelled it (e.g., `\\hobx'), type `I' and the correct\nspelling (e.g., `I\\hbox'). Otherwise just continue,\nand I'll forget about whatever was undefined.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "章/とても長い名前のファイルを使って、ログの折り返しがファイル名の途中に来るようにする.tex",
+    "line": 3,
+    "title": "未定義のコマンドです",
+    "hint": "コマンド名の綴り、または必要なパッケージ（\\usepackage）が読み込まれているか確認してください。",
+    "token": "\\undefinedinlong",
+    "near": "\\undefinedinlong",
+    "raw": "./章/とても長い名前のファイルを使って、ログの折り返しがファイル名の途中に来るようにする.tex:3: Undefined control sequence.\nl.3 \\undefinedinlong\n\nThe control sequence at the end of the top line\nof your error message was never \\def'ed. If you have\nmisspelled it (e.g., `\\hobx'), type `I' and the correct\nspelling (e.g., `I\\hbox'). Otherwise just continue,\nand I'll forget about whatever was undefined.",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "LaTeX",
+    "file": "章/第1章.tex",
+    "line": 1,
+    "title": "参照先のラベル「fig:one」がありません",
+    "hint": "ラベルの綴りと、\\label{fig:one} があるかを確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "LaTeX Warning: Reference `fig:one' on page 1 undefined on input line 1.",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "LaTeX",
+    "file": "章/とても長い名前のファイルを使って、ログの折り返しがファイル名の途中に来るようにする.tex",
+    "line": 1,
+    "title": "文献「long-key-name」がありません",
+    "hint": "文献のキーの綴りと、.bib ファイルまたは \\bibitem に「long-key-name」があるかを確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "LaTeX Warning: Citation `long-key-name' on page 1 undefined on input line 1.",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "LaTeX",
+    "file": "章/とても長い名前のファイルを使って、ログの折り返しがファイル名の途中に来るようにする.tex",
+    "line": 5,
+    "title": "参照先のラベル「fig:とても長いラベルの名前を付けて、警告の途中で折り返されるようにするための参照」がありません",
+    "hint": "ラベルの綴りと、\\label{fig:とても長いラベルの名前を付けて、警告の途中で折り返されるようにするための参照} があるかを確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "LaTeX Warning: Reference `fig:とても長いラベルの名前を付けて、警告の途中で折り返されるようにするための参照' on page 1 undefined on input line 5.",
+    "untranslated": false
+  },
+  {
+    "severity": "warning",
+    "source": "LaTeX",
+    "file": "xmain.tex",
+    "line": 7,
+    "title": "参照先のラベル「fig:root」がありません",
+    "hint": "ラベルの綴りと、\\label{fig:root} があるかを確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "LaTeX Warning: Reference `fig:root' on page 1 undefined on input line 7.",
+    "untranslated": false
+  },
+  {
+    "severity": "layout",
+    "source": "TeX",
+    "file": "章/とても長い名前のファイルを使って、ログの折り返しがファイル名の途中に来るようにする.tex",
+    "line": 2,
+    "title": "行が右に 146.8pt はみ出しています",
+    "hint": "長い英単語・URL・数式・画像が原因のことが多いです。改行できる位置を作るか、画像や表の幅を小さくしてください。",
+    "token": null,
+    "near": null,
+    "raw": "Overfull \\hbox (146.89056pt too wide) in paragraph at lines 5--2\n[]\n []",
+    "untranslated": false
+  }
+]

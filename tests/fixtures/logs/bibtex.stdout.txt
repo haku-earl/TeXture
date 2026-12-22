@@ -1,0 +1,238 @@
+Initial Win CP for (console input, console output, system): (CP65001, CP65001, CP65001)
+I changed them all to CP65001
+Rc files read:
+  NONE
+Latexmk: This is Latexmk, John Collins, 27 Dec. 2024. Version 4.86a.
+No existing .aux file, so I'll make a simple one, and require run of *latex.
+Latexmk: applying rule 'latex'...
+Rule 'latex':  Reasons for rerun
+Category 'other':
+  Rerun of 'latex' forced or previously required:
+    Reason or flag: 'Initial setup'
+
+------------
+Run number 1 of rule 'latex'
+------------
+------------
+Running 'uplatex  -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -recorder -output-directory="out"  "bibtex.tex"'
+------------
+This is e-upTeX, Version 3.141592653-p4.1.2-u2.00-250202-2.6 (utf8.uptex) (TeX Live 2025) (preloaded format=uplatex)
+ \write18 enabled.
+entering extended mode
+(./bibtex.tex
+pLaTeX2e <2023-02-14u04>+1, based on
+LaTeX2e <2024-11-01> patch level 2
+L3 programming layer <2025-04-29>
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jsarticle.cls
+Document Class: jsarticle 2025/04/27 jsclasses (okumura, texjporg)
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jslogo.sty))
+(c:/texlive/2025/texmf-dist/tex/latex/l3backend/l3backend-dvipdfmx.def)
+(out/bibtex.aux)
+
+LaTeX Warning: Citation `ok' on page 1 undefined on input line 3.
+
+
+LaTeX Warning: Citation `broken' on page 1 undefined on input line 3.
+
+No file bibtex.bbl.
+
+[1] (out/bibtex.aux)
+
+LaTeX Warning: There were undefined references.
+
+ )
+Output written on out/bibtex.dvi (1 page, 352 bytes).
+SyncTeX written on out/bibtex.synctex.gz.
+
+Transcript written on out/bibtex.log.
+Latexmk: Moving 'out/bibtex.dvi' to 'pdf/bibtex.dvi'
+Latexmk: Moving 'out/bibtex.synctex.gz' to 'pdf/bibtex.synctex.gz'
+Latexmk: Getting log file 'out/bibtex.log'
+Latexmk: Examining 'out/bibtex.fls'
+Latexmk: Examining 'out/bibtex.log'
+Latexmk: Missing bbl file 'out/bibtex.bbl' in following:
+ No file bibtex.bbl.
+Latexmk: Log file says output to 'out/bibtex.dvi'
+Latexmk: Found bibliography file(s):
+  ./broken.bib
+Latexmk: Bst file not found in search path:
+  jplain.bst
+Latexmk: applying rule 'bibtex out/bibtex'...
+Rule 'bibtex out/bibtex':  Reasons for rerun
+Category 'other':
+  Rerun of 'bibtex out/bibtex' forced or previously required:
+    Reason or flag: 'Initial set up of rule'
+
+------------
+Run number 1 of rule 'bibtex out/bibtex'
+------------
+====== ENV{BIBINPUTS} changed to 'C:/doc;out;C:\doc\out;'
+Latexmk: Change directory to 'out/'.
+To assist finding of files in document directory, I set
+  BIBINPUTS='C:/doc;out;C:\doc\out;'
+  BSTINPUTS='C:/doc;'.
+------------
+Running 'pbibtex  "bibtex.aux"'
+------------
+This is upBibTeX, Version 0.99d-j0.36-u2.00 (utf8.euc) (TeX Live 2025)
+The top-level auxiliary file: bibtex.aux
+The style file: jplain.bst
+Database file #1: broken.bib
+I was expecting a `,' or a `}'---line 10 of file broken.bib
+ :   
+ :   title = {カンマ忘れ},
+(Error may have been on previous line)
+I'm skipping whatever remains of this entry
+Warning--empty title in broken
+Warning--empty journal in broken
+Warning--empty year in broken
+(There was 1 error message)
+Latexmk: Change directory back to 'C:/doc'
+Latexmk: applying rule 'latex'...
+Rule 'latex':  Reasons for rerun
+Changed files or newly in use/created:
+  out/bibtex.aux
+  out/bibtex.bbl
+
+------------
+Run number 2 of rule 'latex'
+------------
+------------
+Running 'uplatex  -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -recorder -output-directory="out"  "bibtex.tex"'
+------------
+This is e-upTeX, Version 3.141592653-p4.1.2-u2.00-250202-2.6 (utf8.uptex) (TeX Live 2025) (preloaded format=uplatex)
+ \write18 enabled.
+entering extended mode
+(./bibtex.tex
+pLaTeX2e <2023-02-14u04>+1, based on
+LaTeX2e <2024-11-01> patch level 2
+L3 programming layer <2025-04-29>
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jsarticle.cls
+Document Class: jsarticle 2025/04/27 jsclasses (okumura, texjporg)
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jslogo.sty))
+(c:/texlive/2025/texmf-dist/tex/latex/l3backend/l3backend-dvipdfmx.def)
+(out/bibtex.aux)
+
+LaTeX Warning: Citation `ok' on page 1 undefined on input line 3.
+
+
+LaTeX Warning: Citation `broken' on page 1 undefined on input line 3.
+
+(out/bibtex.bbl)
+[1] (out/bibtex.aux)
+
+LaTeX Warning: There were undefined references.
+
+
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
+ )
+Output written on out/bibtex.dvi (1 page, 524 bytes).
+SyncTeX written on out/bibtex.synctex.gz.
+
+Transcript written on out/bibtex.log.
+Latexmk: Moving 'out/bibtex.dvi' to 'pdf/bibtex.dvi'
+Latexmk: Moving 'out/bibtex.synctex.gz' to 'pdf/bibtex.synctex.gz'
+Latexmk: Getting log file 'out/bibtex.log'
+Latexmk: Examining 'out/bibtex.fls'
+Latexmk: Examining 'out/bibtex.log'
+Latexmk: Found input bbl file 'out/bibtex.bbl'
+Latexmk: References changed.
+Latexmk: Log file says output to 'out/bibtex.dvi'
+Latexmk: Found bibliography file(s):
+  ./broken.bib
+Latexmk: Bst file not found in search path:
+  jplain.bst
+Latexmk: applying rule 'bibtex out/bibtex'...
+Rule 'bibtex out/bibtex':  Reasons for rerun
+Changed files or newly in use/created:
+  out/bibtex.aux
+
+------------
+Run number 2 of rule 'bibtex out/bibtex'
+------------
+====== ENV{BIBINPUTS} changed to 'C:/doc;out;C:\doc\out;'
+Latexmk: Change directory to 'out/'.
+To assist finding of files in document directory, I set
+  BIBINPUTS='C:/doc;out;C:\doc\out;'
+  BSTINPUTS='C:/doc;'.
+------------
+Running 'pbibtex  "bibtex.aux"'
+------------
+This is upBibTeX, Version 0.99d-j0.36-u2.00 (utf8.euc) (TeX Live 2025)
+The top-level auxiliary file: bibtex.aux
+The style file: jplain.bst
+Database file #1: broken.bib
+I was expecting a `,' or a `}'---line 10 of file broken.bib
+ :   
+ :   title = {カンマ忘れ},
+(Error may have been on previous line)
+I'm skipping whatever remains of this entry
+Warning--empty title in broken
+Warning--empty journal in broken
+Warning--empty year in broken
+(There was 1 error message)
+Latexmk: Change directory back to 'C:/doc'
+Latexmk: applying rule 'latex'...
+Rule 'latex':  Reasons for rerun
+Changed files or newly in use/created:
+  out/bibtex.aux
+
+------------
+Run number 3 of rule 'latex'
+------------
+------------
+Running 'uplatex  -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -recorder -output-directory="out"  "bibtex.tex"'
+------------
+This is e-upTeX, Version 3.141592653-p4.1.2-u2.00-250202-2.6 (utf8.uptex) (TeX Live 2025) (preloaded format=uplatex)
+ \write18 enabled.
+entering extended mode
+(./bibtex.tex
+pLaTeX2e <2023-02-14u04>+1, based on
+LaTeX2e <2024-11-01> patch level 2
+L3 programming layer <2025-04-29>
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jsarticle.cls
+Document Class: jsarticle 2025/04/27 jsclasses (okumura, texjporg)
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jslogo.sty))
+(c:/texlive/2025/texmf-dist/tex/latex/l3backend/l3backend-dvipdfmx.def)
+(out/bibtex.aux) (out/bibtex.bbl)
+[1] (out/bibtex.aux) )
+Output written on out/bibtex.dvi (1 page, 476 bytes).
+SyncTeX written on out/bibtex.synctex.gz.
+
+Transcript written on out/bibtex.log.
+Latexmk: Moving 'out/bibtex.dvi' to 'pdf/bibtex.dvi'
+Latexmk: Moving 'out/bibtex.synctex.gz' to 'pdf/bibtex.synctex.gz'
+Latexmk: Getting log file 'out/bibtex.log'
+Latexmk: Examining 'out/bibtex.fls'
+Latexmk: Examining 'out/bibtex.log'
+Latexmk: Found input bbl file 'out/bibtex.bbl'
+Latexmk: Log file says output to 'out/bibtex.dvi'
+Latexmk: Found bibliography file(s):
+  ./broken.bib
+Latexmk: Bst file not found in search path:
+  jplain.bst
+Latexmk: applying rule 'dvipdf'...
+Rule 'dvipdf':  Reasons for rerun
+Changed files or newly in use/created:
+  pdf/bibtex.dvi
+Category 'changed_source_rules':
+  latex
+Category 'no_dest':
+  dvipdf
+
+------------
+Run number 1 of rule 'dvipdf'
+------------
+------------
+Running 'dvipdfmx  -o "pdf/bibtex.pdf" "pdf/bibtex.dvi"'
+------------
+pdf/bibtex.dvi -> pdf/bibtex.pdf
+[1]
+10078 bytes written
+Latexmk: Errors, in force_mode: so I tried finishing targets
+Collected error summary (may duplicate other messages):
+  bibtex out/bibtex: Bibtex errors: See file 'out/bibtex.blg'
+
+C:\texlive\2025\bin\windows\runscript.tlu:933: command failed with exit code 12:
+perl.exe c:\texlive\2025\texmf-dist\scripts\latexmk\latexmk.pl -f -pdfdvi -e $latex='uplatex' -e "$dvipdf='dvipdfmx %O -o %D %S'" -e "$bibtex='pbibtex %O %S'" -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -emulate-aux-dir -auxdir=out -outdir=pdf bibtex.tex
