@@ -7,7 +7,7 @@
   import { untrack } from 'svelte'
   import type { Doc } from '../workspace.svelte'
 
-  let { doc }: { doc: Doc | null } = $props()
+  let { doc, onscroll }: { doc: Doc | null; onscroll?: (doc: Doc) => void } = $props()
 
   let host: HTMLDivElement
   let view: EditorView | null = null
@@ -22,7 +22,10 @@
   }
 
   function attach(next: Doc | null) {
-    if (!view) view = new EditorView({ parent: host })
+    if (!view) {
+      view = new EditorView({ parent: host })
+      view.scrollDOM.addEventListener('scroll', () => attached && onscroll?.(attached), { passive: true })
+    }
     if (attached === next) return
     detach()
     if (!next) return

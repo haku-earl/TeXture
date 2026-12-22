@@ -22,6 +22,10 @@ const RESOURCES = '/pdfjs/'
 const DEFAULT_SCALE = 'page-width'
 /** 拡大率の名前（ペインの大きさが変わったら計算し直す） */
 const PRESET_SCALES = new Set(['page-width', 'page-fit', 'auto', 'page-actual'])
+/** ソースに対応する位置を、表示領域の上からどの高さに出すか（0〜1）。スクロールの追従ではエディタ側もこの高さの行を使う */
+export const ANCHOR_RATIO = 1 / 3
+/** スクロールの追従で行き先に近づく速さ（残りの距離が約 1/3 になるまでの時間 [ms]） */
+const GLIDE_TIME = 60
 /** 前後の文字列として取り出す長さ（逆方向検索の補正に使う） */
 const CONTEXT_LENGTH = 20
 
@@ -71,6 +75,11 @@ export class PdfView {
   #chars = new Map<number, Promise<PageChar[]>>()
   #loadId = 0
   #resizeFrame = 0
+  /** スクロールの追従の行き先と、動かしている requestAnimationFrame（動いていなければ 0） */
+  #glideTarget = 0
+  #glideFrame = 0
+  /** 隠れている間（TikZ タブの表示中）に求められた位置。表示されたら合わせる */
+  #pendingAlign: { rects: readonly PdfRect[]; fraction: number } | null = null
   readonly #resizeObserver: ResizeObserver
 
   private constructor(container: HTMLDivElement, lib: ViewerLib, events: PdfViewEvents) {
@@ -95,6 +104,7 @@ export class PdfView {
 
     container.addEventListener('click', this.#handleClick, { capture: true })
     container.addEventListener('wheel', this.#handleWheel, { passive: false })
+    container.addEventListener('pointerdown', this.#stopGlide)
     this.#resizeObserver = new ResizeObserver(() => this.#handleResize())
     this.#resizeObserver.observe(container)
   }
@@ -111,6 +121,11 @@ export class PdfView {
       scale: this.#viewer.currentScale,
       scaleValue: this.#viewer.currentScaleValue,
     }
+  }
+
+  /** TikZ タブを表示している間は隠れていて、大きさが無い */
+  get #hidden(): boolean {
+    return this.#container.clientWidth === 0
   }
 
   get loaded(): boolean {
@@ -147,6 +162,8 @@ export class PdfView {
         : null
     const old = this.#document
     this.#document = document
+    this.#stopGlide()
+    this.#pendingAlign = null
     this.#chars.clear()
 
     const pagesInit = new Promise<void>((resolve) =>
@@ -171,6 +188,8 @@ export class PdfView {
     this.#loadId++
     const old = this.#document
     this.#document = null
+    this.#stopGlide()
+    this.#pendingAlign = null
     this.#chars.clear()
     this.#viewer.setDocument(null as unknown as pdfjs.PDFDocumentProxy)
     this.#linkService.setDocument(null)
@@ -212,6 +231,10 @@ export class PdfView {
     const first = rects[0]
     const pageView = first && this.#pageView(first.page)
     if (!pageView || !this.#document) return
+    if (this.#hidden) {
+      this.#pendingAlign = { rects, fraction: 0 }
+      return
+    }
     // まだ読み込んでいないページは、初めて表示されたときに PDF.js が中身を消して作り直す（setPdfPage → reset）。
     // ハイライトが消えないよう、先に読み込んでおく（PDFViewer が見えたページに行うのと同じ処理）
     if (!pageView.pdfPage) {
@@ -225,9 +248,8 @@ export class PdfView {
     const div = pageView.div
     const pageBox = div.getBoundingClientRect()
     const containerBox = this.#container.getBoundingClientRect()
-    // 最初の矩形が表示領域の上から 1/3 の位置に来るようにする
-    const top = pageBox.top - containerBox.top + div.clientTop + r.top
-    this.#container.scrollTop += top - this.#container.clientHeight / 3
+    this.#stopGlide()
+    this.#container.scrollTop = this.#scrollTopFor(pageView, r.top)
     const left = pageBox.left - containerBox.left + div.clientLeft + r.left
     if (left < 0 || left + r.width > this.#container.clientWidth) {
       this.#container.scrollLeft += left - 16
@@ -249,10 +271,68 @@ export class PdfView {
     }
   }
 
+  /**
+   * エディタのスクロールに合わせる: `rects`（同じページ）の上端から `fraction`（0〜1）進んだところが、
+   * 表示領域の ANCHOR_RATIO の高さに来るようにスクロールする（ハイライトは出さない）
+   */
+  align(rects: readonly PdfRect[], fraction: number) {
+    const pageView = rects.length > 0 ? this.#pageView(rects[0].page) : null
+    if (!pageView) return
+    if (this.#hidden) {
+      this.#pendingAlign = { rects, fraction }
+      return
+    }
+    const { transform, viewBox } = pageView.viewport
+    const views = rects.map((rect) =>
+      synctexRectToView(transform as unknown as Transform, viewBox as unknown as ViewBox, rect),
+    )
+    const top = Math.min(...views.map((v) => v.top))
+    const bottom = Math.max(...views.map((v) => v.top + v.height))
+    this.#glideTo(this.#scrollTopFor(pageView, top + (bottom - top) * fraction))
+  }
+
+  /**
+   * `top` まで滑らかにスクロールする。動いている間に呼ばれたら、止まらずに行き先だけを変える
+   * （scrollTo の behavior: 'smooth' は、行き先を変えるたびに動き出しからやり直しになり、連続したスクロールで止まって見える）
+   */
+  #glideTo(top: number) {
+    this.#glideTarget = Math.min(Math.max(0, top), this.#container.scrollHeight - this.#container.clientHeight)
+    if (this.#glideFrame) return
+    let current = this.#container.scrollTop
+    let last = performance.now()
+    const step = (now: number) => {
+      const rest = this.#glideTarget - current
+      if (Math.abs(rest) < 1) {
+        this.#container.scrollTop = this.#glideTarget
+        this.#glideFrame = 0
+        return
+      }
+      current += rest * (1 - Math.exp(-Math.max(0, now - last) / GLIDE_TIME))
+      last = now
+      this.#container.scrollTop = current
+      this.#glideFrame = requestAnimationFrame(step)
+    }
+    this.#glideFrame = requestAnimationFrame(step)
+  }
+
+  #stopGlide = () => {
+    cancelAnimationFrame(this.#glideFrame)
+    this.#glideFrame = 0
+  }
+
+  /** ページの上端から `y` px のところが、表示領域の ANCHOR_RATIO の高さに来るスクロール位置 */
+  #scrollTopFor(pageView: PageViewLike, y: number): number {
+    const pageTop = pageView.div.getBoundingClientRect().top - this.#container.getBoundingClientRect().top
+    const offset = pageTop + pageView.div.clientTop + y
+    return this.#container.scrollTop + offset - this.#container.clientHeight * ANCHOR_RATIO
+  }
+
   destroy() {
     this.#loadId++
     this.#resizeObserver.disconnect()
     cancelAnimationFrame(this.#resizeFrame)
+    this.#stopGlide()
+    this.#container.removeEventListener('pointerdown', this.#stopGlide)
     this.#container.removeEventListener('click', this.#handleClick, { capture: true })
     this.#container.removeEventListener('wheel', this.#handleWheel)
     this.#document?.loadingTask.destroy()
@@ -285,6 +365,7 @@ export class PdfView {
 
   /** Ctrl+ホイール: マウスの位置を中心に拡大・縮小 */
   #handleWheel = (e: WheelEvent) => {
+    this.#stopGlide()
     if (!e.ctrlKey) return
     e.preventDefault()
     if (e.deltaY !== 0) this.zoom(e.deltaY < 0 ? 1 : -1, [e.clientX, e.clientY])
@@ -294,8 +375,13 @@ export class PdfView {
   #handleResize() {
     cancelAnimationFrame(this.#resizeFrame)
     this.#resizeFrame = requestAnimationFrame(() => {
+      // TikZ タブを表示している間は大きさが 0 になる。ここで計算し直すと、戻したときに位置が失われる
+      if (this.#hidden) return
       const value = this.#viewer.currentScaleValue
       if (this.loaded && PRESET_SCALES.has(value)) this.#viewer.currentScaleValue = value
+      const pending = this.#pendingAlign
+      this.#pendingAlign = null
+      if (pending) this.align(pending.rects, pending.fraction)
     })
   }
 }

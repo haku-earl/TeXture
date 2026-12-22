@@ -73,6 +73,7 @@ export interface Config {
   }
   pdf: {
     sync_on_cursor: boolean
+    sync_on_scroll: boolean
   }
 }
 

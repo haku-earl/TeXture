@@ -40,6 +40,7 @@
       showWhitespace: loaded.config.editor.show_whitespace,
     }
     pdf.syncOnCursor = loaded.config.pdf.sync_on_cursor
+    pdf.syncOnScroll = loaded.config.pdf.sync_on_scroll
     if (loaded.error && loaded.error !== reportedConfigError) {
       message(loaded.error, { title: 'TeXture', kind: 'warning' })
     }
@@ -221,7 +222,7 @@
           <EditorTabs {ws} />
         {/if}
         <div class="editor-body">
-          <Editor doc={ws.active} />
+          <Editor doc={ws.active} onscroll={(doc) => pdf.handleEditorScroll(doc)} />
           {#if !ws.active}
             <p class="placeholder">
               {ws.root ? '左のファイルツリーから .tex ファイルを開いてください' : 'ファイルが開かれていません'}

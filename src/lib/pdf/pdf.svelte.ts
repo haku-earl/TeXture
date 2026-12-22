@@ -6,8 +6,9 @@ import * as ipc from '../ipc'
 import { basename, dirname, isEditable, samePath } from '../paths'
 import type { Doc, Workspace } from '../workspace.svelte'
 import { locateLine } from './forwardMatch'
+import { findLandmarks, scrollTarget, type Landmarks } from './scrollSync'
 import { flattenLine, inputsNear, refineSourcePosition, resolveInput } from './sourceMatch'
-import type { InverseTarget, PdfView, ViewState } from './viewer'
+import { ANCHOR_RATIO, type InverseTarget, type PdfView, type ViewState } from './viewer'
 
 /** 知らせを出しておく時間 [ms] */
 const NOTICE_DURATION = 4000
@@ -29,6 +30,8 @@ export class PdfController {
   notice = $state<string | null>(null)
   /** 設定 pdf.sync_on_cursor: カーソルの行が変わるたびに順方向検索する */
   syncOnCursor = false
+  /** 設定 pdf.sync_on_scroll: エディタのスクロールに PDF を追従させる */
+  syncOnScroll = false
 
   readonly #ws: Workspace
   readonly #build: BuildController
@@ -40,6 +43,15 @@ export class PdfController {
   #noticeTimer: ReturnType<typeof setTimeout> | undefined
   #followTimer: ReturnType<typeof setTimeout> | undefined
   #followPausedUntil = 0
+  /** 最後に調べたファイルとそのルートファイル（スクロールのたびに調べ直さないため） */
+  #rootOf: { path: string; root: string } | null = null
+  /** スクロールの追従: 位置を求める必要があるファイル（求めている間に続けてスクロールしたら最後のものだけ使う） */
+  #scrolled: Doc | null = null
+  #following = false
+  /** スクロールの追従で求めた、ソースの行の PDF での位置。PDF を読み直したら捨てる */
+  #positions = new Map<string, ipc.PdfRect[]>()
+  /** 最後に調べた内容（書き換わるまで調べ直さない）と、その図の範囲など */
+  #landmarks: { text: Doc['savedDoc']; marks: Landmarks } | null = null
 
   constructor(ws: Workspace, build: BuildController, options: { onShow: () => void }) {
     this.#ws = ws
@@ -59,20 +71,24 @@ export class PdfController {
     this.root = null
     this.error = null
     this.view = null
+    this.#rootOf = null
+    this.#positions = new Map()
     this.#pdfView?.clear()
   }
 
   /** ビルドが終わったとき: PDF が更新されていれば、位置と拡大率を保って読み直す */
   handleBuildFinished(e: ipc.BuildFinished, root: string) {
     if (!e.pdf) return
-    if (!e.pdfUpdated && this.path && samePath(this.path, e.pdf)) return
-    this.#show(root, e.pdf)
+    if (e.pdfUpdated || !this.path || !samePath(this.path, e.pdf)) this.#show(root, e.pdf)
+    // ビルドのときにルートファイルを選んだ場合など、開いているファイルのルートファイルが変わっていることがある
+    if (this.#ws.activePath) this.followActive(this.#ws.activePath)
   }
 
   /** 開いているファイルが変わったとき: そのルートファイルの PDF がまだ表示されていなければ表示する */
   async followActive(path: string) {
     try {
       const root = await this.#build.findRoot(path, false)
+      if (root) this.#rootOf = { path, root }
       if (!root || (this.root && samePath(root, this.root))) return
       const pdf = await ipc.pdfPathFor(root, this.#build.recipe)
       if (pdf && path === this.#ws.activePath) this.#show(root, pdf)
@@ -86,10 +102,59 @@ export class PdfController {
     if (!this.syncOnCursor || doc !== this.#ws.active) return
     clearTimeout(this.#followTimer)
     this.#followTimer = setTimeout(() => {
+      this.#followTimer = undefined
       if (Date.now() >= this.#followPausedUntil && doc === this.#ws.active) {
         this.forwardSearch(doc, true)
       }
     }, FOLLOW_DELAY)
+  }
+
+  /** エディタがスクロールしたとき（設定で追従が有効なら、PDF も対応する位置へスクロールする） */
+  async handleEditorScroll(doc: Doc) {
+    if (!this.syncOnScroll) return
+    this.#scrolled = doc
+    if (this.#following) return
+    this.#following = true
+    try {
+      // synctex の結果を待つ間のスクロールはまとめ、最後の位置に必ず合わせる
+      while (this.#scrolled) {
+        const next = this.#scrolled
+        this.#scrolled = null
+        await this.#alignTo(next)
+      }
+    } finally {
+      this.#following = false
+    }
+  }
+
+  /** エディタで上から ANCHOR_RATIO の高さにある行を、PDF でも同じ高さに出す */
+  async #alignTo(doc: Doc) {
+    // カーソルの追従が控えているとき（矢印キーで画面が動いたなど）は、そちらに任せる
+    if (doc !== this.#ws.active || this.#followTimer !== undefined || Date.now() < this.#followPausedUntil) return
+    const pdf = this.path
+    // 表示中の PDF に含まれるファイルだけ（別の PDF への切り替えは followActive が行う）
+    if (!pdf || !this.root || this.#rootOf?.path !== doc.path || !samePath(this.#rootOf.root, this.root)) return
+    const position = doc.positionAt(ANCHOR_RATIO)
+    const text = doc.current.doc
+    if (this.#landmarks?.text !== text) this.#landmarks = { text, marks: findLandmarks(text.toJSON()) }
+    const target = position && scrollTarget(this.#landmarks.marks, position.line, position.fraction)
+    if (!target) return
+    const { line, fraction, picture } = target
+    const key = `${doc.path}\n${line}\n${text.line(line).text}`
+    const positions = this.#positions
+    let rects = positions.get(key)
+    if (!rects) {
+      // この PDF に含まれないファイルなどでは追従しないだけで、知らせは出さない
+      const boxes = await ipc.synctexForward(pdf, doc.path, line).catch(() => [])
+      await this.#loading
+      if (boxes.length === 0) rects = []
+      else if (picture) rects = [boxes.reduce((a, b) => (b.height > a.height ? b : a))]
+      else rects = await this.#lineRects(doc, line, boxes)
+      positions.set(key, rects)
+      // 待っている間に PDF を読み直した
+      if (positions !== this.#positions) return
+    }
+    this.#pdfView?.align(rects, fraction)
   }
 
   /**
@@ -102,6 +167,7 @@ export class PdfController {
     try {
       const root = await this.#build.findRoot(doc.path, !quiet)
       if (!root) return
+      this.#rootOf = { path: doc.path, root }
       let pdf = this.path
       if (!pdf || !this.root || !samePath(this.root, root)) {
         pdf = await ipc.pdfPathFor(root, this.#build.recipe)
@@ -158,6 +224,7 @@ export class PdfController {
       }
       this.#followPausedUntil = Date.now() + FOLLOW_PAUSE_AFTER_INVERSE
       await this.#ws.reveal(found.file, found.line, found.column)
+      this.#followPausedUntil = Date.now() + FOLLOW_PAUSE_AFTER_INVERSE
     } catch (e) {
       this.#notify(errorText(e))
     }
@@ -179,6 +246,7 @@ export class PdfController {
     const view = this.#pdfView
     const path = this.path
     if (!view || !path) return this.#loading
+    this.#positions = new Map()
     this.#loading = (async () => {
       try {
         const data = await ipc.readBinaryFile(path)

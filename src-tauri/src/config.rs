@@ -56,6 +56,8 @@ pub struct EditorConfig {
 pub struct PdfConfig {
     /// エディタのカーソルが動いたら、PDF の対応する位置を表示する（順方向検索）
     pub sync_on_cursor: bool,
+    /// エディタをスクロールしたら、PDF も対応する位置へスクロールする
+    pub sync_on_scroll: bool,
 }
 
 impl Default for BuildConfig {
@@ -198,6 +200,9 @@ pub const TEMPLATE: &str = r#"# TeXture の設定ファイル
 [pdf]
 # エディタのカーソルを動かすたびに、PDF の対応する位置を表示する（Ctrl+Alt+J を押さなくても順方向検索する）
 # sync_on_cursor = false
+
+# エディタをスクロールしたら、PDF も対応する位置へスクロールする
+# sync_on_scroll = false
 "#;
 
 pub fn parse(text: &str) -> Result<Config, String> {
@@ -279,11 +284,12 @@ auxdir = "out"
 auto_save = true
 
 [pdf]
-sync_on_cursor = true
+sync_on_scroll = true
 "#,
         )
         .unwrap();
-        assert!(c.pdf.sync_on_cursor);
+        assert!(c.pdf.sync_on_scroll);
+        assert!(!c.pdf.sync_on_cursor);
         assert!(!c.build.on_save);
         assert_eq!(c.build.outdir, "%DOCFILE%_pdf");
         assert_eq!(c.build.auxdir, "out");

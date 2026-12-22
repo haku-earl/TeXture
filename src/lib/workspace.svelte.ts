@@ -103,6 +103,20 @@ export class Doc {
     return state.doc.lineAt(state.selection.main.head).number
   }
 
+  /**
+   * 表示領域の上から `ratio`（0〜1）の高さにある行（1 から）と、その行のどこまで進んだか（0〜1。折り返した長い行のため）。
+   * 表示していなければ null
+   */
+  positionAt(ratio: number): { line: number; fraction: number } | null {
+    const view = this.view
+    if (!view) return null
+    const box = view.scrollDOM.getBoundingClientRect()
+    const height = box.top + view.scrollDOM.clientHeight * ratio - view.documentTop
+    const block = view.lineBlockAtHeight(height)
+    const fraction = block.height > 0 ? (height - block.top) / block.height : 0
+    return { line: view.state.doc.lineAt(block.from).number, fraction: Math.min(Math.max(0, fraction), 1) }
+  }
+
   /** `line` 行目（1 から）の `column` 文字目（0 から）へカーソルを移し、画面の中央に出す */
   reveal(line: number, column = 0) {
     const doc = this.current.doc
