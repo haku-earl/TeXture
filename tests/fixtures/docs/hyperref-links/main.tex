@@ -1,0 +1,20 @@
+% hyperref のリンクの確認用（docs/progress.md の P3 手順 9）。
+% 目次・\ref のリンクは PDF の中で移動し、URL のリンクは押してもアプリの画面が変わらないこと
+\documentclass[uplatex,dvipdfmx]{jsarticle}
+\usepackage{hyperref}
+\usepackage{pxjahyper}
+
+\begin{document}
+\tableofcontents
+\clearpage
+
+\section{はじめに}\label{sec:intro}
+目次の項目をクリックすると、その節のページへ移動します。
+詳しくは第\ref{sec:last}節を見てください（番号をクリックすると移動します）。
+
+外部リンク: \url{https://www.ctan.org/}
+
+\clearpage
+\section{最後の節}\label{sec:last}
+第\ref{sec:intro}節へ戻るリンクです。
+\end{document}

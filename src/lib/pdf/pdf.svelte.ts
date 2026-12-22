@@ -5,7 +5,8 @@ import type { BuildController } from '../build/build.svelte'
 import * as ipc from '../ipc'
 import { basename, dirname, isEditable, samePath } from '../paths'
 import type { Doc, Workspace } from '../workspace.svelte'
-import { inputsNear, refineSourcePosition, resolveInput } from './sourceMatch'
+import { locateLine } from './forwardMatch'
+import { flattenLine, inputsNear, refineSourcePosition, resolveInput } from './sourceMatch'
 import type { InverseTarget, PdfView, ViewState } from './viewer'
 
 /** 知らせを出しておく時間 [ms] */
@@ -118,10 +119,24 @@ export class PdfController {
         if (!quiet) this.#notify(`${doc.name} の ${line} 行目に対応する位置が PDF にありません`)
         return
       }
-      await this.#pdfView?.reveal(rects[0])
+      await this.#pdfView.reveal(await this.#lineRects(doc, line, rects))
     } catch (e) {
       if (!quiet) this.#notify(errorText(e))
     }
+  }
+
+  /**
+   * 順方向検索でハイライトする矩形。synctex の箱（多く返されたものが先頭）の近くでソースの行の文字列を探し、
+   * その行が組まれた範囲にする（2 行にまたがれば 2 つ）。見つからなければ synctex の最初の箱
+   */
+  async #lineRects(doc: Doc, line: number, rects: ipc.PdfRect[]): Promise<ipc.PdfRect[]> {
+    const page = rects[0].page
+    const text = doc.current.doc
+    if (!this.#pdfView || line > text.lines) return [rects[0]]
+    const chars = await this.#pdfView.pageChars(page)
+    const anchors = rects.filter((r) => r.page === page)
+    const found = locateLine(chars, flattenLine(text.line(line).text).text, anchors)
+    return found ? found.map((r) => ({ page, ...r })) : [rects[0]]
   }
 
   /** 逆方向検索（PDF を Ctrl+クリック）: 対応するソースの行を開く */

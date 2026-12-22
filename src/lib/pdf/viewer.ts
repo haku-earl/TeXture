@@ -6,6 +6,7 @@ import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import 'pdfjs-dist/web/pdf_viewer.css'
 import type { PdfRect } from '../ipc'
 import { synctexRectToView, viewToSynctex, type Transform, type ViewBox } from './coords'
+import { pageChars, type PageChar, type TextItemLike } from './forwardMatch'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerSrc
 
@@ -66,6 +67,8 @@ export class PdfView {
   readonly #viewer: Viewer
   readonly #linkService: LinkService
   #document: pdfjs.PDFDocumentProxy | null = null
+  /** ページの文字（順方向検索の補正に使う）。読み直したら捨てる */
+  #chars = new Map<number, Promise<PageChar[]>>()
   #loadId = 0
   #resizeFrame = 0
   readonly #resizeObserver: ResizeObserver
@@ -144,6 +147,7 @@ export class PdfView {
         : null
     const old = this.#document
     this.#document = document
+    this.#chars.clear()
 
     const pagesInit = new Promise<void>((resolve) =>
       this.#viewer.eventBus.on('pagesinit', () => resolve(), { once: true }),
@@ -167,6 +171,7 @@ export class PdfView {
     this.#loadId++
     const old = this.#document
     this.#document = null
+    this.#chars.clear()
     this.#viewer.setDocument(null as unknown as pdfjs.PDFDocumentProxy)
     this.#linkService.setDocument(null)
     await old?.loadingTask.destroy()
@@ -182,22 +187,45 @@ export class PdfView {
     if (this.loaded) this.#viewer.updateScale({ steps, origin, drawingDelay: 400 })
   }
 
-  /** 順方向検索の結果を表示する: 矩形が見えるようにスクロールし、半透明でハイライトする（1.5 秒で消える） */
-  async reveal(rect: PdfRect) {
-    const pageView = this.#pageView(rect.page)
+  /** ページ `page`（1 から）の文字と位置（synctex の座標） */
+  pageChars(page: number): Promise<PageChar[]> {
+    const document = this.#document
+    if (!document || page < 1 || page > document.numPages) return Promise.resolve([])
+    let chars = this.#chars.get(page)
+    if (!chars) {
+      chars = (async () => {
+        const pdfPage = await document.getPage(page)
+        const content = await pdfPage.getTextContent()
+        const items = content.items.filter((item): item is TextItemLike & typeof item => 'str' in item)
+        return pageChars(items, pdfPage.view as unknown as ViewBox)
+      })().catch(() => [])
+      this.#chars.set(page, chars)
+    }
+    return chars
+  }
+
+  /**
+   * 順方向検索の結果を表示する: 最初の矩形が見えるようにスクロールし、すべての矩形を半透明でハイライトする（1.5 秒で消える）。
+   * 矩形はすべて同じページにあること
+   */
+  async reveal(rects: readonly PdfRect[]) {
+    const first = rects[0]
+    const pageView = first && this.#pageView(first.page)
     if (!pageView || !this.#document) return
     // まだ読み込んでいないページは、初めて表示されたときに PDF.js が中身を消して作り直す（setPdfPage → reset）。
     // ハイライトが消えないよう、先に読み込んでおく（PDFViewer が見えたページに行うのと同じ処理）
     if (!pageView.pdfPage) {
-      const page = await this.#document.getPage(rect.page)
+      const page = await this.#document.getPage(first.page)
       if (!pageView.pdfPage) pageView.setPdfPage(page)
     }
     const { transform, viewBox, width, height } = pageView.viewport
-    const r = synctexRectToView(transform as unknown as Transform, viewBox as unknown as ViewBox, rect)
+    const toView = (rect: PdfRect) =>
+      synctexRectToView(transform as unknown as Transform, viewBox as unknown as ViewBox, rect)
+    const r = toView(first)
     const div = pageView.div
     const pageBox = div.getBoundingClientRect()
     const containerBox = this.#container.getBoundingClientRect()
-    // 矩形が表示領域の上から 1/3 の位置に来るようにする
+    // 最初の矩形が表示領域の上から 1/3 の位置に来るようにする
     const top = pageBox.top - containerBox.top + div.clientTop + r.top
     this.#container.scrollTop += top - this.#container.clientHeight / 3
     const left = pageBox.left - containerBox.left + div.clientLeft + r.left
@@ -205,17 +233,20 @@ export class PdfView {
       this.#container.scrollLeft += left - 16
     }
 
-    const mark = document.createElement('div')
-    mark.className = 'synctex-highlight'
-    // 拡大率が変わっても位置がずれないよう、ページに対する割合で置く
-    Object.assign(mark.style, {
-      left: `${(r.left / width) * 100}%`,
-      top: `${(r.top / height) * 100}%`,
-      width: `${(r.width / width) * 100}%`,
-      height: `${(r.height / height) * 100}%`,
-    })
-    mark.addEventListener('animationend', () => mark.remove())
-    div.append(mark)
+    for (const rect of rects) {
+      const v = toView(rect)
+      const mark = document.createElement('div')
+      mark.className = 'synctex-highlight'
+      // 拡大率が変わっても位置がずれないよう、ページに対する割合で置く
+      Object.assign(mark.style, {
+        left: `${(v.left / width) * 100}%`,
+        top: `${(v.top / height) * 100}%`,
+        width: `${(v.width / width) * 100}%`,
+        height: `${(v.height / height) * 100}%`,
+      })
+      mark.addEventListener('animationend', () => mark.remove())
+      div.append(mark)
+    }
   }
 
   destroy() {

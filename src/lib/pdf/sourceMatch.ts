@@ -27,6 +27,48 @@ export function stripPdfText(text: string): string {
 /** 組版で文字として現れない記号 */
 const SKIP = new Set(['{', '}', '~', '$', '^', '_', '&'])
 
+/** 引数（[…] と最初の {…}）が文字として組まれない命令。\ref や \cite は番号になるので、引数の文字は PDF に無い */
+const NO_TEXT_ARGUMENT = new Set([
+  'begin',
+  'end',
+  'label',
+  'ref',
+  'eqref',
+  'pageref',
+  'cite',
+  'input',
+  'include',
+  'includegraphics',
+  'usepackage',
+  'documentclass',
+  'bibliography',
+  'bibliographystyle',
+])
+
+/**
+ * `line[i]` から始まる [...] をすべてと {...} を 1 つ飛ばした位置（空白は間に入ってよい）。
+ * \begin はその後の [...]（figure の htbp など）も飛ばす。後に続く {...} は飛ばさない（自作の環境の題名など、組まれることがある）
+ */
+function skipArguments(line: string, i: number, name: string): number {
+  const skipGroup = (open: string, close: string) => {
+    let j = i
+    while (/\s/.test(line[j] ?? '')) j++
+    if (line[j] !== open) return false
+    let depth = 0
+    for (; j < line.length; j++) {
+      if (line[j] === '\\') j++
+      else if (line[j] === open) depth++
+      else if (line[j] === close && --depth === 0) break
+    }
+    i = Math.min(j + 1, line.length)
+    return true
+  }
+  while (skipGroup('[', ']'));
+  skipGroup('{', '}')
+  if (name === 'begin') while (skipGroup('[', ']'));
+  return i
+}
+
 /**
  * ソースの 1 行から、比べる文字とその桁を取り出す（コメント・制御綴・括弧・空白を除く）。
  * 位置はすべて UTF-16 の単位で扱う（PDF 側も同じなので、サロゲートペアがあってもそろう）
@@ -46,9 +88,12 @@ export function flattenLine(line: string): { text: string; columns: number[] } {
       const next = line[i + 1] ?? ''
       if (/[A-Za-z@]/.test(next)) {
         // 制御綴（\textbf など）は名前ごと飛ばす
+        const start = i + 1
         i += 2
         while (i < line.length && /[A-Za-z@]/.test(line[i])) i++
+        const name = line.slice(start, i)
         if (line[i] === '*') i++
+        if (NO_TEXT_ARGUMENT.has(name)) i = skipArguments(line, i, name)
         continue
       }
       // \% \{ \$ などはその文字が組まれる。\\（改行）や \,（空白）は何も残らない

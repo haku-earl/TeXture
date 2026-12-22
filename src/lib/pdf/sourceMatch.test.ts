@@ -24,6 +24,17 @@ describe('flattenLine', () => {
     expect(flattenLine('50\\% \\{x\\} 改行\\\\次').text).toBe('50%{x}改行次')
   })
 
+  it('\\begin や \\label など、引数が組まれない命令の引数は除く', () => {
+    expect(flattenLine('\\begin{figure}[htbp]').text).toBe('')
+    expect(flattenLine('\\label{fig:a}図\\ref{fig:a}に示す').text).toBe('図に示す')
+    expect(flattenLine('\\includegraphics[width=0.8\\linewidth]{a.png}').text).toBe('')
+    expect(flattenLine('\\cite[p.~3]{key}より').text).toBe('より')
+    // \begin の後の {…} は自作の環境の題名などで組まれることがあるので残す
+    expect(flattenLine('\\begin{mybox}{題名}').text).toBe('題名')
+    // 閉じていない引数は行末まで
+    expect(flattenLine('\\label{fig:a').text).toBe('')
+  })
+
   it('PDF 側は空白だけを除く', () => {
     expect(stripPdfText(' 二 行目\u3000の\n')).toBe('二行目の')
   })
