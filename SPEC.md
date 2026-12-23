@@ -178,7 +178,7 @@ TikZ パネル（PDFビューアとタブ切替）で以下を提供する。
    - カーソルが `tikzpicture` 環境内にあるとき、その環境だけを抜き出して一時ディレクトリでコンパイルし表示する。
    - 一時ファイルの構成:
      ```latex
-     \documentclass[uplatex,dvipdfmx,border=2pt]{standalone}  % 文書に合わせる
+     \documentclass[uplatex,border=2pt,class=jsarticle]{standalone}  % 文書に合わせる。出力先は dvipdfmx ではなく dvisvgm 用にする
      <元文書のプリアンブルから \usepackage{tikz}・\usetikzlibrary・\tikzset・関連する \newcommand を抽出>
      \begin{document}
      <tikzpicture 環境>
@@ -192,6 +192,7 @@ TikZ パネル（PDFビューアとタブ切替）で以下を提供する。
    - プレビュー上をクリックすると TikZ 座標 `(x,y)`（cm、設定の刻みにスナップ）をカーソル位置に挿入。
    - 座標変換の実装: プレビュー用に環境末尾へバウンディングボックス出力コードを差し込み、ログへ書き出す。
      ```latex
+     \pgftransformreset   % scale などの影響を受けないようにする（グループの中で行う）
      \pgfpointanchor{current bounding box}{south west}
      \typeout{TEXTURE-BBOX-SW:\the\pgf@x,\the\pgf@y}
      \pgfpointanchor{current bounding box}{north east}
@@ -199,6 +200,7 @@ TikZ パネル（PDFビューアとタブ切替）で以下を提供する。
      ```
      （`\makeatletter` が必要。`border` 分のオフセットも考慮する）
      SVG の viewBox とバウンディングボックスを対応させて線形変換する。この変換は純関数としてテストを書く。
+   - `scale`・`rotate`・`shift` などのある図でも正しい座標になるよう、図と各 `scope` の座標系（(0,0) (1,0) (0,1) の位置）も書き出して使う。
 3. **座標のハイライト**
    - エディタで `(x,y)` 形式の座標にカーソルを置くと、プレビュー上の該当点にマーカーを表示する。
 4. **作図スニペット**
