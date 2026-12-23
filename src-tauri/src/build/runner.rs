@@ -343,7 +343,7 @@ pub(crate) fn detach(command: &mut Command) {
 
 /// プロセスを子孫ごと止める（latexmk → perl → uplatex と孫まで起動されるため）
 #[cfg(windows)]
-fn kill_tree(pid: u32) {
+pub(crate) fn kill_tree(pid: u32) {
     let mut command = Command::new("taskkill");
     command
         .args(["/T", "/F", "/PID", &pid.to_string()])
@@ -357,7 +357,7 @@ fn kill_tree(pid: u32) {
 }
 
 #[cfg(unix)]
-fn kill_tree(pid: u32) {
+pub(crate) fn kill_tree(pid: u32) {
     let status = Command::new("kill")
         .args(["-KILL", "--", &format!("-{pid}")])
         .stdout(Stdio::null())

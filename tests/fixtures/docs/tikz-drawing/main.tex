@@ -1,0 +1,61 @@
+% TikZ の作図補助の確認用。カーソルを図の中に置くと、TikZ パネルにプレビューが出る
+\documentclass[uplatex,dvipdfmx,a4paper]{jsarticle}
+\usepackage[dvipdfmx]{graphicx}
+\usepackage[margin=25mm]{geometry}
+\usepackage{drawing}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\begin{document}
+
+\section{基本の図}
+\begin{center}
+    \begin{tikzpicture}
+        \draw[外形線] (0,0) rectangle (4,2.5);
+        \draw[外形線] (2,1.25) circle (0.5);
+        \draw[中心線] (1.2,1.25) -- (2.8,1.25);
+        \draw[中心線] (2,0.45) -- (2,2.05);
+        \draw[寸法線] (0,-0.5) -- node[above] {40} (4,-0.5);
+    \end{tikzpicture}
+\end{center}
+
+\section{縮尺と座標系の移動}
+\begin{center}
+    \begin{tikzpicture}[scale = 0.07, font = \footnotesize]
+        % 正面図
+        \draw[外形線] (0, 0) -- (60, 0) -- (60, 20) -- (20, 20) -- (20, 50) -- (0, 50) -- cycle;
+        \draw[隠れ線] (10, 20) -- (10, 50);
+        % 側面図（右へ 90 ずらす）
+        \begin{scope}[shift = {(90, 0)}]
+            \draw[外形線] (0, 0) rectangle (30, 50);
+            \draw[中心線] (15, -5) -- (15, 55);
+            % 左右を反転した座標系
+            \begin{scope}[shift = {(30, 0)}, xscale = -1]
+                \draw[隠れ線] (5, 0) -- (5, 50);
+            \end{scope}
+        \end{scope}
+    \end{tikzpicture}
+\end{center}
+
+\section{本文で定義した命令と色}
+\newcommand{\半径}{1.2}
+\definecolor{水}{RGB}{90,160,220}
+\begin{center}
+    \begin{tikzpicture}[rotate = 30]
+        \fill[水, opacity = 0.4] (0,0) circle (\半径);
+        \draw[->] (0,0) -- (2,0) node[right] {$x$};
+        \draw[->] (0,0) -- (0,2) node[above] {$y$};
+        \foreach \t in {0,30,...,330} \fill (\t:\半径) circle (0.03);
+    \end{tikzpicture}
+\end{center}
+
+\section{グラフ}
+\begin{center}
+    \begin{tikzpicture}
+        \begin{axis}[width = 7cm, height = 5cm, xlabel = {時間}, ylabel = {温度}]
+            \addplot[domain = 0:5, samples = 50] {exp(-x)};
+        \end{axis}
+    \end{tikzpicture}
+\end{center}
+
+\end{document}

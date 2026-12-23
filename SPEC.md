@@ -317,4 +317,7 @@ math_preview = "tooltip"   # "tooltip" | "inline" | "off"
 [pdf]
 sync_on_cursor = false     # カーソルの行が変わるたびに順方向検索する
 sync_on_scroll = false     # エディタのスクロールに PDF を追従させる
+
+[tikz]
+preamble = ''              # TikZ プレビュー用のプリアンブル。空なら文書のプリアンブルを使う
 ```

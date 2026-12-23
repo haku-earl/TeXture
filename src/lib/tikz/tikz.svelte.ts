@@ -1,0 +1,369 @@
+// TikZ パネルの状態（SPEC.md §4.7）。カーソルのある図をコンパイルし、クリックした座標を挿入する。
+
+import type { Text } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
+import type { BuildController } from '../build/build.svelte'
+import { maskSource } from '../editor/completion/mask'
+import {
+  coordinateAt,
+  findPictures,
+  frameAt,
+  hasOwnTransform,
+  parenthesesAround,
+  type Picture,
+  pictureAt,
+} from '../editor/tikzDetect'
+import * as ipc from '../ipc'
+import type { Doc, Workspace } from '../workspace.svelte'
+import {
+  type Affine,
+  type Box,
+  displayArea,
+  formatCoordinate,
+  locate,
+  type Point,
+  snap,
+  stepsFor,
+  texToView,
+  userToView,
+  viewBoxOf,
+  withArea,
+} from './geometry'
+import { bodyDefinitions, buildPreamble, instrument } from './source'
+
+/** 編集が止まってからコンパイルするまでの時間 [ms] */
+const EDIT_DELAY = 500
+/** 別の図へカーソルを移したとき */
+const MOVE_DELAY = 150
+/** 覚えておく結果の数（図の間を行き来したとき、すぐ表示する） */
+const CACHE_SIZE = 20
+
+const SETTINGS_KEY = 'texture.tikz'
+
+/** グリッドと刻みの選択肢 [cm] */
+export const STEPS: { value: number; label: string }[] = [
+  { value: 1, label: '1cm' },
+  { value: 0.5, label: '0.5cm' },
+  { value: 0.1, label: '1mm' },
+]
+
+/** 表示中の図 */
+export interface Drawing {
+  /** 表示範囲を広げた SVG の URL */
+  url: string
+  area: Box
+  /** TeX の位置 → SVG。対応が分からなければ null */
+  tex: Affine | null
+  frames: Record<number, ipc.TikzFrame>
+  /** scope の数。編集で変わったら、番号と座標系が対応しない */
+  scopes: number
+  /** どの図か（ファイルと、その中の順番） */
+  owner: string
+}
+
+/** カーソルのある図 */
+interface Found {
+  doc: Doc
+  text: string
+  masked: string
+  pictures: Picture[]
+  picture: Picture
+  head: number
+  owner: string
+}
+
+/** カーソルのある場所の座標系 */
+interface Place {
+  view: Affine
+  frame: ipc.TikzFrame
+}
+
+interface Settings {
+  /** グリッドの間隔 [cm]。0 なら出さない */
+  grid: number
+  /** 座標の刻み [cm] */
+  snap: number
+}
+
+function loadSettings(): Settings {
+  try {
+    return { grid: 1, snap: 0.5, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') }
+  } catch {
+    return { grid: 1, snap: 0.5 }
+  }
+}
+
+export class TikzController {
+  drawing = $state.raw<Drawing | null>(null)
+  busy = $state(false)
+  /** 表示中の図がコンパイルできなかった理由。`line` はファイルの行 */
+  problems = $state.raw<ipc.Problem[]>([])
+  /** TeX を起動できないなど */
+  failure = $state<string | null>(null)
+  /** カーソルが図の中にあるか */
+  inside = $state(false)
+  /** カーソルのある場所の座標系。null ならクリックしても挿入できず、`blocked` がその理由 */
+  place = $state.raw<Place | null>(null)
+  blocked = $state<string | null>(null)
+  /** カーソルのある座標の、SVG での位置 */
+  marker = $state.raw<Point | null>(null)
+  settings = $state<Settings>(loadSettings())
+  /** 設定ファイルの [tikz] preamble */
+  preamble = ''
+
+  readonly #ws: Workspace
+  readonly #build: BuildController
+  #visible = false
+  #timer: ReturnType<typeof setTimeout> | undefined
+  /** 図の中身が同じなら、もう一度コンパイルしない */
+  #current: string | null = null
+  #cache = new Map<string, ipc.TikzOutcome>()
+  #generation = 0
+  /** 最後に調べた文書と、その中の図 */
+  #parsed: { doc: Text; text: string; masked: string; pictures: Picture[] } | null = null
+  #owner: string | null = null
+
+  constructor(ws: Workspace, build: BuildController) {
+    this.#ws = ws
+    this.#build = build
+  }
+
+  /** パネルが表示されたか、隠れたか。隠れている間はコンパイルしない */
+  setVisible(visible: boolean) {
+    this.#visible = visible
+    if (visible) this.refresh()
+    else this.#stop()
+  }
+
+  saveSettings() {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings))
+  }
+
+  /** 設定、または図が読み込むファイル（.sty や画像）が変わった */
+  invalidate() {
+    this.#cache.clear()
+    this.#current = null
+    this.refresh()
+  }
+
+  setPreamble(preamble: string) {
+    if (this.preamble === preamble) return
+    this.preamble = preamble
+    this.invalidate()
+  }
+
+  /** フォルダを開き直した */
+  reset() {
+    this.#stop()
+    this.#cache.clear()
+    this.#show(null)
+    this.#owner = null
+    this.inside = false
+    this.#updateCursor(null)
+  }
+
+  #stop() {
+    clearTimeout(this.#timer)
+    this.#generation++
+    this.#current = null
+    if (this.busy) void ipc.cancelTikz()
+    this.busy = false
+  }
+
+  /** ファイルの切り替え、編集、カーソルの移動があった */
+  refresh(edited = false) {
+    if (!this.#visible) return
+    const doc = this.#ws.active
+    const found = doc && this.#locate(doc)
+    this.inside = !!found
+    this.#updateCursor(found)
+    if (!found) {
+      // ほかのファイル（ルートファイルなど）を編集して戻ってきたら、調べ直す
+      this.#owner = null
+      return
+    }
+    const moved = found.owner !== this.#owner
+    this.#owner = found.owner
+    if (!edited && !moved && this.#current !== null) return
+    clearTimeout(this.#timer)
+    this.#timer = setTimeout(() => this.#render(), edited ? EDIT_DELAY : MOVE_DELAY)
+  }
+
+  /** カーソルのある図。無ければ null */
+  #locate(doc: Doc): Found | null {
+    if (/\.bib$|latexmkrc$/i.test(doc.path)) return null
+    const content = doc.current.doc
+    if (this.#parsed?.doc !== content) {
+      const text = content.toString()
+      const masked = maskSource(text)
+      this.#parsed = { doc: content, text, masked, pictures: findPictures(masked) }
+    }
+    const { text, masked, pictures } = this.#parsed
+    const { head } = doc.current.selection.main
+    const picture = pictureAt(pictures, head)
+    if (!picture) return null
+    return { doc, text, masked, pictures, picture, head, owner: `${doc.path}\n${pictures.indexOf(picture)}` }
+  }
+
+  #updateCursor(found: Found | null) {
+    this.place = null
+    this.marker = null
+    this.blocked = null
+    const drawing = this.drawing
+    if (!found) {
+      this.blocked = 'カーソルを tikzpicture の中に置いてください'
+      return
+    }
+    // 別の図を表示している間（コンパイル中）は、理由を出さずに待つ
+    if (!drawing || drawing.owner !== found.owner) return
+    const { picture, masked, head } = found
+    const id = frameAt(picture, head)
+    if (id === null) {
+      this.blocked = picture.axes.some((a) => a.from <= head && head <= a.to)
+        ? 'axis の中では座標を入力できません'
+        : null
+      return
+    }
+    if (!drawing.tex) {
+      this.blocked = 'この図では座標の対応が分かりません'
+      return
+    }
+    const frame = drawing.frames[id]
+    if (!frame || drawing.scopes !== picture.scopes.length) return
+    if (hasOwnTransform(masked, picture, head)) {
+      this.blocked = 'この命令には shift や rotate などがあるので、座標を入力できません'
+      return
+    }
+    this.place = { view: userToView(drawing.tex, frame), frame }
+    const line = found.doc.current.doc.lineAt(head)
+    const coordinate = coordinateAt(masked.slice(line.from, line.to), head - line.from)
+    if (coordinate) this.marker = locate(drawing.tex, frame, coordinate)
+  }
+
+  async #render() {
+    const doc = this.#ws.active
+    if (!this.#visible || !doc) return
+    const generation = ++this.#generation
+    const root = await this.#build.findRoot(doc.path, false).catch(() => null)
+    const rootText = root && (await this.#read(root))
+    if (generation !== this.#generation) return
+    // 待っている間に変わっているかもしれないので、今の内容を使う
+    const found = this.#ws.active && this.#locate(this.#ws.active)
+    if (!found) return
+    const { text, masked, pictures, picture, owner } = found
+
+    // ルートファイルなら、プリアンブルの定義はもう入っている
+    const start = /\\begin\s*\{document\}/.exec(masked)
+    // 行の終わりは空白になって図をずらすので、% で消す
+    const definitions = bodyDefinitions(text, masked, start ? start.index : 0, picture.from, pictures)
+      .map((d) => d + '%\n')
+      .join('')
+    const offset = definitions.split('\n').length - 1
+    const preamble = buildPreamble(rootText, this.preamble)
+    const body = definitions + instrument(text, picture)
+    const key = JSON.stringify([root, this.#build.recipe, preamble, body])
+    // 同じ内容を表示しているか、コンパイルしている
+    if (key === this.#current) return
+    this.#current = key
+
+    let outcome = this.#cache.get(key)
+    if (outcome) {
+      if (this.busy) void ipc.cancelTikz()
+    } else {
+      this.busy = true
+      try {
+        outcome = await ipc.renderTikz(root, this.#build.recipe, preamble, body)
+      } catch (e) {
+        if (this.#current !== key) return
+        this.busy = false
+        this.#current = null
+        this.failure = String(e)
+        return
+      }
+      // 次のコンパイルが始まっている
+      if (this.#current !== key || outcome.kind === 'cancelled') return
+      this.#cache.set(key, outcome)
+      if (this.#cache.size > CACHE_SIZE) this.#cache.delete(this.#cache.keys().next().value!)
+    }
+    this.busy = false
+    this.failure = null
+    if (outcome.kind === 'ok') {
+      this.problems = []
+      this.#show(outcome, picture.scopes.length, owner)
+    } else if (outcome.kind === 'error') {
+      // 別の図の絵を残しても紛らわしい
+      if (this.drawing && this.drawing.owner !== owner) this.#show(null)
+      const first = text.slice(0, picture.from).split('\n').length
+      this.problems = outcome.problems.map((p) => {
+        const line = p.line === null || p.line <= offset ? null : first + p.line - offset - 1
+        return { ...p, line, file: line === null ? null : found.doc.path }
+      })
+    }
+    const now = this.#ws.active
+    this.#updateCursor(now && this.#locate(now))
+  }
+
+  /** ファイルの中身。開いていれば、保存していない内容 */
+  async #read(path: string): Promise<string | null> {
+    const open = this.#ws.findDoc(path)
+    if (open) return open.current.doc.toString()
+    return ipc.readTextFile(path).then(
+      (file) => file.text,
+      () => null,
+    )
+  }
+
+  #show(outcome: Extract<ipc.TikzOutcome, { kind: 'ok' }> | null, scopes = 0, owner = '') {
+    const old = this.drawing
+    const view = outcome && viewBoxOf(outcome.svg)
+    if (outcome && view) {
+      const area = displayArea(view)
+      this.drawing = {
+        // <img> で表示すれば、図に埋め込まれたスクリプトが動くことは無い
+        url: URL.createObjectURL(new Blob([withArea(outcome.svg, area)], { type: 'image/svg+xml' })),
+        area,
+        tex: outcome.geometry && texToView(view, outcome.geometry),
+        frames: outcome.geometry?.frames ?? {},
+        scopes,
+        owner,
+      }
+    } else {
+      this.drawing = null
+      this.problems = []
+      this.failure = null
+    }
+    if (old) URL.revokeObjectURL(old.url)
+  }
+
+  /** `cm` にあたる座標の刻み */
+  steps(cm: number): Point | null {
+    const tex = this.drawing?.tex
+    return tex && this.place ? stepsFor(tex, this.place.frame, cm) : null
+  }
+
+  /** SVG の位置に最も近い刻みの座標と、その位置 */
+  nearest(point: Point): { user: Point; text: string } | null {
+    const steps = this.steps(this.settings.snap)
+    const user = steps && this.place && snap(this.place.view, point, steps)
+    return user && { user, text: formatCoordinate(user, steps) }
+  }
+
+  /** クリックした位置の座標をカーソルの位置に入れる。座標の中にカーソルがあれば、その座標を置き換える */
+  insert(point: Point) {
+    const view = this.#ws.active?.view
+    const picked = this.nearest(point)
+    if (!view || !picked) return
+    const { main } = view.state.selection
+    const line = view.state.doc.lineAt(main.head)
+    const around = main.empty ? parenthesesAround(line.text, main.head - line.from) : null
+    const from = around ? line.from + around.from : main.from
+    const to = around ? line.from + around.to : main.to
+    view.dispatch({
+      changes: { from, to, insert: picked.text },
+      selection: { anchor: from + picked.text.length },
+      effects: EditorView.scrollIntoView(from),
+      userEvent: 'input.tikz',
+    })
+    view.focus()
+  }
+}

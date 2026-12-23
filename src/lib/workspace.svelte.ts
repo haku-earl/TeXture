@@ -48,6 +48,7 @@ export async function confirmUnsaved(names: string[]): Promise<'save' | 'discard
 export interface DocHooks {
   onChange?: (doc: Doc) => void
   onCursorLine?: (doc: Doc) => void
+  onUpdate?: (doc: Doc, edited: boolean) => void
 }
 
 /** エディタで開いているファイル1つ */
@@ -77,7 +78,8 @@ export class Doc {
 
   /**
    * `hooks.onChange` は内容が変わるたびに（自動保存に使う）、
-   * `hooks.onCursorLine` はカーソルのある行が変わるたびに呼ばれる（PDF の追従に使う）
+   * `hooks.onCursorLine` はカーソルのある行が変わるたびに（PDF の追従に使う）、
+   * `hooks.onUpdate` は内容かカーソルが変わるたびに呼ばれる（TikZ プレビューに使う）
    */
   constructor(path: string, file: ipc.TextFile, options: EditorOptions = DEFAULT_EDITOR_OPTIONS, hooks: DocHooks = {}) {
     this.path = path
@@ -95,6 +97,7 @@ export class Doc {
           if (update.selectionSet || update.docChanged) {
             const line = (s: EditorState) => s.doc.lineAt(s.selection.main.head).number
             if (line(update.state) !== line(update.startState)) hooks.onCursorLine?.(this)
+            hooks.onUpdate?.(this, update.docChanged)
           }
         }),
       ],
@@ -209,6 +212,8 @@ export class Workspace {
   onSaved: ((doc: Doc) => void) | null = null
   /** カーソルのある行が変わったときに呼ばれる（PDF の追従に使う） */
   onCursorLine: ((doc: Doc) => void) | null = null
+  /** 内容かカーソルが変わったときに呼ばれる（TikZ プレビューに使う） */
+  onUpdate: ((doc: Doc, edited: boolean) => void) | null = null
   /** 設定ファイルの [editor]。表示に関わるものは、次に開いたファイルから反映される */
   editorOptions: EditorOptions & { autoSave: boolean } = { ...DEFAULT_EDITOR_OPTIONS, autoSave: false }
 
@@ -315,6 +320,7 @@ export class Workspace {
       const doc = new Doc(path, await ipc.readTextFile(path), options, {
         onChange: (d) => this.#scheduleAutoSave(d),
         onCursorLine: (d) => this.onCursorLine?.(d),
+        onUpdate: (d, edited) => this.onUpdate?.(d, edited),
       })
       this.docs.push(doc)
       this.activePath = doc.path

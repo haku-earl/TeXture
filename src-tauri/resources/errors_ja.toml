@@ -957,3 +957,9 @@ hint = '段落の終わりの \\ が原因のことが多いです（段落を�
 pattern = '''^Underfull \\vbox'''
 title = 'ページの行の間隔が広くなりすぎています'
 hint = '次のページに送られた大きな図や表が原因のことが多いです。気になるときは \raggedbottom を使ってください。'
+
+# TikZ のプレビューは DVI から作る
+[[rule]]
+pattern = '''^DVI output is not supported in LuaTeX-ja'''
+title = 'LuaLaTeX の和文の文書では、図のプレビューを作れません'
+hint = 'ビルドには影響しません。ツールバーのレシピを uplatex か xelatex にし、設定ファイルの [tikz] preamble に図に必要なものだけを書くと、表示できることがあります。'

@@ -1,0 +1,10 @@
+% 製図用の線の定義
+\RequirePackage[dvipdfmx]{xcolor}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta}
+\tikzset{
+    外形線/.style = {thick},
+    隠れ線/.style = {thin, dash pattern = on 3pt off 1pt},
+    中心線/.style = {very thin, dash pattern = on 12pt off 2pt on 2pt off 2pt},
+    寸法線/.style = {thin, {Latex[length = 2mm]}-{Latex[length = 2mm]}},
+}

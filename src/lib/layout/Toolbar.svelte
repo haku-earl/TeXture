@@ -1,4 +1,4 @@
-<!-- 上部ツールバー（SPEC.md §3）。TikZ パネルは P7 で中身を作る。 -->
+<!-- 上部ツールバー（SPEC.md §3）。 -->
 <script lang="ts">
   import type { BuildController } from '../build/build.svelte'
   import { formatDuration } from '../build/logText'

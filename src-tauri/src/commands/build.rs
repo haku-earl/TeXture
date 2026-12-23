@@ -11,7 +11,7 @@ use crate::build::{self, LATEXMKRC_RECIPE, Plan};
 use crate::config::{self, Loaded};
 use crate::project::{self, RootResolution};
 
-fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
+pub(super) fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
         .config_dir()
         .map(|dir| dir.join(config::DIR_NAME).join(config::FILE_NAME))
@@ -87,7 +87,11 @@ pub async fn start_build(
 }
 
 /// 設定を読み、ルートファイルのビルドの内容を組み立てる。`.latexmkrc` があれば出力先を latexmk に問い合わせる
-fn make_plan(config_path: &Path, root: &Path, recipe: Option<&str>) -> Result<Plan, String> {
+pub(super) fn make_plan(
+    config_path: &Path,
+    root: &Path,
+    recipe: Option<&str>,
+) -> Result<Plan, String> {
     let text = std::fs::read(root)
         .map(|b| String::from_utf8_lossy(&b).into_owned())
         .map_err(|e| format!("ルートファイルを読めません: {}: {e}", root.display()))?;

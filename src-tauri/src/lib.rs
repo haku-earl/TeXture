@@ -9,12 +9,14 @@ mod synctex;
 #[cfg(test)]
 mod testutil;
 mod texlive;
+mod tikz;
 
 use std::sync::Arc;
 
 use tauri::Manager;
 
 use build::runner::BuildManager;
+use tikz::TikzManager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -22,6 +24,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(project::WatchState::default())
         .manage(Arc::new(BuildManager::default()))
+        .manage(Arc::new(TikzManager::default()))
         .invoke_handler(tauri::generate_handler![
             commands::fs::read_dir,
             commands::fs::read_text_file,
@@ -36,6 +39,8 @@ pub fn run() {
             commands::build::pdf_path_for,
             commands::synctex::synctex_forward,
             commands::synctex::synctex_inverse,
+            commands::tikz::render_tikz,
+            commands::tikz::cancel_tikz,
             commands::completion::project_sources,
             commands::completion::list_files,
             commands::completion::installed_packages,
@@ -58,6 +63,7 @@ pub fn run() {
         // 終了時に実行中のビルド（latexmk とその子プロセス）を残さない
         if let tauri::RunEvent::Exit = event {
             handle.state::<Arc<BuildManager>>().cancel();
+            handle.state::<Arc<TikzManager>>().shutdown();
         }
     });
 }

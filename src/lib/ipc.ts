@@ -76,6 +76,9 @@ export interface Config {
     sync_on_cursor: boolean
     sync_on_scroll: boolean
   }
+  tikz: {
+    preamble: string
+  }
 }
 
 export interface LoadedConfig {
@@ -234,6 +237,48 @@ export function synctexInverse(
   y: number,
 ): Promise<SourcePos | null> {
   return invoke('synctex_inverse', { pdf, root, page, x, y })
+}
+
+// ---- TikZ プレビュー（src-tauri/src/tikz.rs）。位置の単位は pt、上が正 ----
+
+/** 図の中のある場所での座標系 */
+export interface TikzFrame {
+  /** (0,0) */
+  o: [number, number]
+  /** (1,0) と (0,1) */
+  x: [number, number]
+  y: [number, number]
+  /** (1cm,0) と (0,1cm) */
+  cx: [number, number]
+  cy: [number, number]
+}
+
+export interface TikzGeometry {
+  /** 図の範囲の左下と右上 */
+  sw: [number, number]
+  ne: [number, number]
+  frames: Record<number, TikzFrame>
+}
+
+export type TikzOutcome =
+  | { kind: 'ok'; svg: string; geometry: TikzGeometry | null }
+  /** `line` は `body` の中の行（1 から）。プリアンブルの問題なら null */
+  | { kind: 'error'; problems: Problem[] }
+  /** 新しいプレビューが始まった */
+  | { kind: 'cancelled' }
+
+/** 図を SVG にする。実行中のプレビューは止めてから。`root` はルートファイル、`recipe` はツールバーで選んだレシピ */
+export function renderTikz(
+  root: string | null,
+  recipe: string | null,
+  preamble: string,
+  body: string,
+): Promise<TikzOutcome> {
+  return invoke('render_tikz', { root, recipe, preamble, body })
+}
+
+export function cancelTikz(): Promise<void> {
+  return invoke('cancel_tikz')
 }
 
 // ---- 補完（src-tauri/src/sources.rs、texlive.rs、snippets.rs） ----

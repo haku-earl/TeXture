@@ -180,3 +180,49 @@ body = '''
 \draw[thin, {Latex[length=2mm]}-{Latex[length=2mm]}] ($(${1:0,0})+(0,${3:-0.8})+(0,0.1)$) -- node[above] {${4:寸法}} ($(${2:3,0})+(0,${3:-0.8})+(0,0.1)$);
 ${0}
 '''
+
+[[snippet]]
+prefix = "centerline"
+detail = "製図: 中心線（一点鎖線）を引く"
+body = '''
+\draw[very thin, dash pattern=on 12pt off 2pt on 2pt off 2pt] (${1:0,0}) -- (${2:3,0});
+${0}
+'''
+
+[[snippet]]
+prefix = "hiddenline"
+detail = "製図: 隠れ線（破線）を引く"
+body = '''
+\draw[thin, dash pattern=on 3pt off 1pt] (${1:0,0}) -- (${2:3,0});
+${0}
+'''
+
+[[snippet]]
+prefix = "arc"
+detail = "円弧（中心・始まりの角度・終わりの角度・半径）"
+body = '''
+\draw (${1:0,0}) ++(${2:0}:${4:1}) arc[start angle=${2:0}, end angle=${3:90}, radius=${4:1}];
+${0}
+'''
+
+[[snippet]]
+prefix = "foreach"
+detail = "TikZ の繰り返し"
+body = '''
+\foreach \x in {${1:0,1,...,5}} {
+	\draw (\x,0) -- (\x,${2:0.2});${0}
+}
+'''
+
+[[snippet]]
+prefix = "angle"
+detail = "製図: 角度の記入（angles・quotes・arrows.meta が必要）"
+body = '''
+% プリアンブルに \usetikzlibrary{angles,quotes,arrows.meta} が必要。A から B へ左回りの角度を書く
+\coordinate (A) at (${1:3,0});
+\coordinate (O) at (${2:0,0});
+\coordinate (B) at (${3:2,2});
+\draw (A) -- (O) -- (B);
+\pic[draw, "${4:$45^\circ$}", angle radius=${5:10mm}, angle eccentricity=1.4, {Triangle[angle'=30]}-{Triangle[angle'=30]}] {angle = A--O--B};
+${0}
+'''

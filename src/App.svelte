@@ -18,6 +18,8 @@
   import { prepareRenderer } from './lib/math/renderer'
   import { PdfController } from './lib/pdf/pdf.svelte'
   import PdfPane from './lib/pdf/PdfPane.svelte'
+  import { TikzController } from './lib/tikz/tikz.svelte'
+  import TikzPane from './lib/tikz/TikzPane.svelte'
   import Splitter from './lib/layout/Splitter.svelte'
   import Toolbar from './lib/layout/Toolbar.svelte'
   import {
@@ -45,6 +47,7 @@
     if (ws.mathPreview.mode !== 'off') prepareRenderer()
     pdf.syncOnCursor = loaded.config.pdf.sync_on_cursor
     pdf.syncOnScroll = loaded.config.pdf.sync_on_scroll
+    tikz.setPreamble(loaded.config.tikz.preamble)
     if (loaded.error && loaded.error !== reportedConfigError) {
       message(loaded.error, { title: 'TeXture', kind: 'warning' })
     }
@@ -93,6 +96,11 @@
   const pdf = new PdfController(ws, build, { onShow: () => (rightTab = 'pdf') })
   ws.onCursorLine = (doc) => pdf.handleCursorLine(doc)
 
+  const tikz = new TikzController(ws, build)
+  ws.onUpdate = (doc, edited) => {
+    if (doc === ws.active) tikz.refresh(edited)
+  }
+
   // フォルダを開き直したら PDF を消す
   let shownFolder: string | null = null
   $effect(() => {
@@ -100,6 +108,7 @@
     untrack(() => {
       if (shownFolder !== null && folder !== shownFolder) {
         pdf.reset()
+        tikz.reset()
         build.clearProblems()
         ws.completion.clear()
       }
@@ -114,6 +123,13 @@
       untrack(() => pdf.followActive(path))
       refreshCompletion()
     }
+    untrack(() => tikz.refresh())
+  })
+
+  // ツールバーでレシピを変えたら、TikZ のプレビューも同じ TeX で作り直す
+  $effect(() => {
+    void build.recipe
+    untrack(() => tikz.invalidate())
   })
 
   // ビルドが終わったときとファイルを開いたときに、エディタに波線を付ける
@@ -131,6 +147,13 @@
     if (!doc || doc !== ws.active) return
     doc.showProblems(build.problems)
     doc.revealProblem(problem)
+  }
+
+  /** TikZ パネルでクリックされた問題の場所を開く */
+  async function openTikzProblem(problem: Problem) {
+    if (!problem.file) return
+    await ws.openFile(problem.file)
+    ws.findDoc(problem.file)?.revealProblem(problem)
   }
 
   /** 設定ファイルを読み直す（起動時と、ウィンドウに戻ってきたとき） */
@@ -151,6 +174,9 @@
       ws.handleFsChange(change)
       // 文献管理ソフトなど、外での .bib や .tex の変更
       if (change.paths.some((p) => /\.(tex|bib|sty|cls)$/i.test(p))) refreshCompletion()
+      // 図が読み込むもの。編集中のファイルは、保存する前にもう反映している
+      const used = (p: string) => /\.(tex|sty|cls|tikz|csv|dat|png|jpe?g|eps)$/i.test(p) && !ws.findDoc(p)
+      if (change.paths.some((p) => used(p) || /\.(sty|cls)$/i.test(p))) tikz.invalidate()
     })
     const unlistenClose = appWindow.onCloseRequested(async (event) => {
       const dirty = ws.docs.filter((d) => d.dirty)
@@ -316,9 +342,7 @@
             <PdfPane {pdf} />
           </div>
           {#if tab === 'tikz'}
-            <p class="placeholder">
-              カーソルを tikzpicture 環境の中に置くと、ここにプレビューが表示されます
-            </p>
+            <TikzPane {tikz} onopen={openTikzProblem} />
           {/if}
         {/snippet}
       </PaneTabs>

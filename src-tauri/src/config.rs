@@ -17,6 +17,7 @@ pub struct Config {
     pub build: BuildConfig,
     pub editor: EditorConfig,
     pub pdf: PdfConfig,
+    pub tikz: TikzConfig,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -71,6 +72,13 @@ pub struct PdfConfig {
     pub sync_on_cursor: bool,
     /// エディタをスクロールしたら、PDF も対応する位置へスクロールする
     pub sync_on_scroll: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TikzConfig {
+    /// プレビュー用のプリアンブル（\documentclass の後に書くもの）。空なら文書のプリアンブルを使う
+    pub preamble: String,
 }
 
 impl Default for BuildConfig {
@@ -220,6 +228,15 @@ pub const TEMPLATE: &str = r#"# TeXture の設定ファイル
 
 # エディタをスクロールしたら、PDF も対応する位置へスクロールする
 # sync_on_scroll = false
+
+[tikz]
+# TikZ プレビュー用のプリアンブル（\documentclass の行の後に書くもの）。空なら文書のプリアンブルを使います。
+# 文書のプリアンブルではプレビューがうまくいかないときに、図に必要なものだけを書いてください:
+#
+# preamble = '''
+# \usepackage{tikz}
+# \usetikzlibrary{arrows.meta,calc}
+# '''
 "#;
 
 pub fn parse(text: &str) -> Result<Config, String> {
