@@ -70,6 +70,7 @@ export interface Config {
   editor: {
     auto_save: boolean
     show_whitespace: boolean
+    math_preview: 'tooltip' | 'inline' | 'off'
   }
   pdf: {
     sync_on_cursor: boolean

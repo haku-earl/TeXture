@@ -5,6 +5,8 @@ import { EditorView } from '@codemirror/view'
 import { ask, message, open } from '@tauri-apps/plugin-dialog'
 import { SvelteMap, SvelteSet } from 'svelte/reactivity'
 import { CompletionProject } from './editor/completion/project'
+import type { MathPreviewOptions } from './editor/mathPreview'
+import { renderInWorker } from './math/renderer'
 import { problemPosition, showProblems } from './editor/diagnostics'
 import { createEditorState, DEFAULT_EDITOR_OPTIONS, type EditorOptions } from './editor/setup'
 import { minimalReplace } from './editor/textDiff'
@@ -201,6 +203,7 @@ export class Workspace {
 
   /** 補完のもとになる文書の情報 */
   readonly completion = new CompletionProject()
+  readonly mathPreview: MathPreviewOptions = { mode: 'tooltip', render: renderInWorker }
 
   /** 保存できたときに呼ばれる（保存時ビルドに使う） */
   onSaved: ((doc: Doc) => void) | null = null
@@ -302,8 +305,12 @@ export class Workspace {
       return
     }
     if (!isEditable(basename(path))) return
-    // 補完は TeX のファイルだけ
-    const options = { ...this.editorOptions, completion: /\.bib$|latexmkrc$/i.test(path) ? undefined : { project: this.completion, path } }
+    // 補完と数式プレビューは TeX のファイルだけ
+    const options = {
+      ...this.editorOptions,
+      mathPreview: this.mathPreview,
+      completion: /\.bib$|latexmkrc$/i.test(path) ? undefined : { project: this.completion, path },
+    }
     try {
       const doc = new Doc(path, await ipc.readTextFile(path), options, {
         onChange: (d) => this.#scheduleAutoSave(d),

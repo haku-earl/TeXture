@@ -19,6 +19,7 @@ export class CompletionProject {
   #files: SourceFile[] = []
   #installed: Promise<ipc.InstalledPackages> | null = null
   #generation = 0
+  #listeners = new Set<() => void>()
 
   /**
    * 文書の定義を読み直す。`root` はルートファイル（決まらなければ null で、`active` だけを読む）、
@@ -39,6 +40,13 @@ export class CompletionProject {
     void this.installed()
     this.folder = folder
     this.base = dirname(root ?? active.path)
+    for (const listener of this.#listeners) listener()
+  }
+
+  /** 文書全体を読み直したときに呼ぶ。戻り値を呼ぶとやめる */
+  onRefresh(listener: () => void): () => void {
+    this.#listeners.add(listener)
+    return () => this.#listeners.delete(listener)
   }
 
   /** 編集中のファイルの今の内容を反映する。ほかのファイルは前に読んだ結果を使う */

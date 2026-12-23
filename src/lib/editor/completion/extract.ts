@@ -2,6 +2,7 @@
 // TeX を実行せずに文字列として読むので、普通の書き方のものだけを見つける。
 
 import { type Citation, parseBib } from './bib'
+import { extractMacros, usesPhysics } from './macros'
 import { maskSource, readGroup, skipSpace } from './mask'
 
 export interface SourceFile {
@@ -35,6 +36,10 @@ export interface ProjectData {
   citations: Citation[]
   /** \graphicspath のフォルダ */
   graphicsPaths: string[]
+  /** 数式プレビューに渡す命令の定義（書かれている順） */
+  macros: string[]
+  /** physics パッケージを読み込んでいる */
+  physics: boolean
 }
 
 export const EMPTY_DATA: ProjectData = {
@@ -43,6 +48,8 @@ export const EMPTY_DATA: ProjectData = {
   labels: [],
   citations: [],
   graphicsPaths: [],
+  macros: [],
+  physics: false,
 }
 
 /** `n` 個の `{ }` のスニペット */
@@ -405,6 +412,8 @@ interface FileCache {
   text: string
   masked: string
   definitions: Definitions
+  macros: string[]
+  physics: boolean
   citations: Citation[]
   /** 定理の接頭辞と表示名が同じなら使い回せる */
   labelKey?: string
@@ -449,14 +458,23 @@ export class Extractor {
       labels: unique(labels, (l) => l.name),
       citations: unique(all.flatMap((f) => f.citations), (c) => c.key),
       graphicsPaths: [...new Set(all.flatMap((f) => f.definitions.graphicsPaths))],
+      macros: all.flatMap((f) => f.macros),
+      physics: all.some((f) => f.physics),
     }
   }
 
   #read(path: string, text: string): FileCache {
     if (/\.bib$/i.test(path)) {
-      return { text, masked: '', definitions: extractDefinitions(''), citations: parseBib(text) }
+      return { text, masked: '', definitions: extractDefinitions(''), macros: [], physics: false, citations: parseBib(text) }
     }
     const masked = maskSource(text)
-    return { text, masked, definitions: extractDefinitions(masked), citations: extractBibitems(masked) }
+    return {
+      text,
+      masked,
+      definitions: extractDefinitions(masked),
+      macros: extractMacros(masked),
+      physics: usesPhysics(masked),
+      citations: extractBibitems(masked),
+    }
   }
 }

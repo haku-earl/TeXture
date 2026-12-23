@@ -451,3 +451,42 @@
 10. 自分の文書で、自作の環境・命令・ラベルがすべて出ること。足りないものがあれば、定義の書き方を知らせてほしい。
 
 （2026-12-23、8 を変える前の手順で、利用者がすべて確認済み）
+
+## P6 数式プレビュー — 2026-12-24
+
+### やったこと
+- `SPEC.md` の技術選定を MathJax 3 から **MathJax 4**（`@mathjax/src` 4.1）に変更（利用者の承認済み。3 は npm で非推奨になっている）。
+- `src/lib/editor/mathRange.ts`: カーソルのある数式を探す。`$` `\(` `\[` `$$` と、`equation` `align` `gather` `multline`（`*` 付きも。ほかに `eqnarray` `flalign` なども）。コメント・`\verb`・`\$`・`\mbox{$x$}` のような入れ子を考える。
+- `src/lib/editor/completion/macros.ts`: 自作の命令の定義を取り出す（`\newcommand` `\renewcommand` `\providecommand` `\def` `\let` `\DeclareMathOperator` `\DeclarePairedDelimiter` `\newenvironment`、簡単な `\NewDocumentCommand`）。補完と同じく、`\input` 先と自作の `.sty` も読み、保存していない定義も使える。
+- `src/lib/math/`: MathJax の描画。Web Worker で動かすので、長い式でも入力は止まらない。字形は使うものだけを後から読み込む。数式で使わない文字（キリル文字・点字など）の字形はアプリに入れない。
+  - `\bm` `\mathbbm` `\intertext` と `\mbox{\boldmath $x$}` は、MathJax に無いので同じ意味のものに直す。`physics` は、読み込んでいる文書でだけ有効にする。
+- `src/lib/editor/mathPreview.ts`: 式の下（ツールチップ）か行末に表示。入力が 150 ミリ秒止まると描き直す。
+  - MathJax に無い命令は「プレビュー不可: \xxx」。書きかけの間は、前の表示を薄く残して理由を添える。
+- 設定 `[editor] math_preview = "tooltip" | "inline" | "off"` を追加。TeXture に戻ってきたときに読み直し、次にカーソルを動かすと反映される。
+- 見本 `tests/fixtures/docs/math-preview/` を追加（TeX Live でビルドできる）。
+
+### 手元での確認結果
+- フロントエンド 213 件、Rust のテスト、型検査、clippy、fmt すべて成功。
+- **受け入れ条件**: 見本を実際のアプリで開き、自作の命令（`.sty` のものも含む）を使った `align` が正しく表示されることを画面で確認した。
+- ほかにアプリで確認: 書いたばかりの `\newcommand`、補完の候補と重ならないこと、スニペット、IME での入力、行末表示。配布用のビルドでも描けること。
+- 作業用にコピーしてある実文書と見本の数式 159 個のうち、描けないのは、わざと誤らせたものと定義の一部を除けば `\pgfmathprintnumber` と `\rotatebox` だけだった（別フォルダの定義を読ませなかった 3 個は、確認方法によるもの）。
+- 1 つの式は平均約 6 ミリ秒。最初の式だけは準備に約 0.3 秒かかるので、起動時に先に読み込む。
+
+### 未解決事項
+- `$` を閉じるまではプレビューが出ない（どこまでが数式か決まらないため）。先に `$$` と打って間に書くか、閉じた後に見る。
+- 式番号は表示しない。`\ref` は「???」になる。
+- siunitx（`\SI` など）、TikZ、`\pgfmathprintnumber` は「プレビュー不可」になる。siunitx は要望があれば簡単なものだけ対応できる。
+- 引数の有無で中身が変わる `\NewDocumentCommand`（`s` や `\IfNoValueTF`）は読めない。
+- 字形のデータで、アプリの中身が約 9 MB（圧縮後の目安は約 2.9 MB）増える。
+
+### 手で確認する手順
+準備: `npm install` の後 `npm run tauri dev` で起動し、`tests\fixtures\docs\math-preview` をコピーしたフォルダを開いて `main.tex` を開く。
+1. `align` の中にカーソルを置く → 式の下に、PDF と同じ形の数式が出ること。
+2. 式の中を書き換える → すぐ描き直されること。`\frac{` のように途中まで打つと、前の表示が薄く残ること。
+3. カーソルを式の外に出す → 消えること。
+4. 「いろいろな書き方」の各数式にカーソルを置く → すべて表示されること。
+5. 最後の `\rotatebox` の式 →「プレビュー不可: \rotatebox」と出ること。
+6. `\newcommand{\R}{\mathbb{R}}` の `R` を `Q` に変え、保存せずに `align` に戻る → 表示も変わること。
+7. 数式の中で日本語を `\text{}` に入力する → 変換が乱れないこと。
+8. `%APPDATA%\TeXture\config.toml` の `[editor]` に `math_preview = "inline"` を書いて保存し、TeXture に戻ってカーソルを動かす → 行末に出ること。`"off"` で出なくなること。
+9. 自分の文書の数式が正しく出ること。「プレビュー不可」になるものがあれば、命令の名前を知らせてほしい。

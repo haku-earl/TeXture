@@ -15,6 +15,7 @@
   import FileTree from './lib/files/FileTree.svelte'
   import { getSnippets, onFsChange, type LoadedConfig, type Problem } from './lib/ipc'
   import PaneTabs from './lib/layout/PaneTabs.svelte'
+  import { prepareRenderer } from './lib/math/renderer'
   import { PdfController } from './lib/pdf/pdf.svelte'
   import PdfPane from './lib/pdf/PdfPane.svelte'
   import Splitter from './lib/layout/Splitter.svelte'
@@ -40,6 +41,8 @@
       autoSave: loaded.config.editor.auto_save,
       showWhitespace: loaded.config.editor.show_whitespace,
     }
+    ws.mathPreview.mode = loaded.config.editor.math_preview
+    if (ws.mathPreview.mode !== 'off') prepareRenderer()
     pdf.syncOnCursor = loaded.config.pdf.sync_on_cursor
     pdf.syncOnScroll = loaded.config.pdf.sync_on_scroll
     if (loaded.error && loaded.error !== reportedConfigError) {

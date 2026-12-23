@@ -68,6 +68,7 @@ texture/
 │  │  ├─ mathPreview.ts      # 数式インラインプレビュー
 │  │  ├─ diagnostics.ts      # エラー波線 (@codemirror/lint)
 │  │  └─ tikzDetect.ts       # カーソル位置の tikzpicture 検出
+│  ├─ lib/math/              # MathJax の描画（Web Worker）
 │  ├─ lib/pdf/               # PDF.js ビューア・SyncTeX ハイライト
 │  ├─ lib/tikz/              # TikZ パネル UI・座標ピック
 │  ├─ lib/ipc.ts             # Tauri コマンド呼び出しの型付きラッパ

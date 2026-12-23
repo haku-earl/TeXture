@@ -19,6 +19,7 @@ import {
 } from '@codemirror/view'
 import { latexCompletion } from './completion'
 import type { CompletionProject } from './completion/project'
+import { mathPreview, type MathPreviewOptions } from './mathPreview'
 import { dollarMatching } from './dollarMatch'
 import { foldEnclosing, latexFolding } from './folding'
 import { latex } from './language'
@@ -73,11 +74,14 @@ export interface EditorOptions {
   showWhitespace: boolean
   /** 補完のもとになる文書の情報と、このファイルのパス。無ければ補完しない（.bib など） */
   completion?: { project: CompletionProject; path: string }
+  /** 数式プレビュー。`completion` があるときだけ使う */
+  mathPreview?: MathPreviewOptions
 }
 
 export const DEFAULT_EDITOR_OPTIONS: EditorOptions = { showWhitespace: true }
 
 function baseExtensions(options: EditorOptions): Extension[] {
+  const { completion } = options
   return [
     lineNumbers(),
     highlightActiveLineGutter(),
@@ -111,7 +115,8 @@ function baseExtensions(options: EditorOptions): Extension[] {
     latex(),
     latexFolding(),
     dollarMatching(),
-    options.completion ? latexCompletion(options.completion.project, options.completion.path) : [],
+    completion ? latexCompletion(completion.project, completion.path) : [],
+    completion && options.mathPreview ? mathPreview(options.mathPreview, completion.project, completion.path) : [],
     options.showWhitespace ? whitespaceVisibility() : [],
     editorTheme,
   ]

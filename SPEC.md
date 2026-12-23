@@ -35,7 +35,7 @@
 | エディタ部品 | **CodeMirror 6** | 拡張性が高く、IME（日本語入力）の扱いが安定。補完・lint・ツールチップ・装飾の仕組みが揃っている |
 | LaTeX構文 | 初期は `@codemirror/legacy-modes` の `stex`。必要になれば Lezer 文法へ移行 | まず動かすことを優先 |
 | PDF表示 | **PDF.js**（`pdfjs-dist`） | ページ単位描画・テキスト層・座標取得ができ、SyncTeX のハイライトに必要 |
-| 数式プレビュー | **MathJax 3（SVG出力）** | KaTeX より対応コマンドが広く、プリアンブルのマクロを登録しやすい |
+| 数式プレビュー | **MathJax 4（SVG出力）** | KaTeX より対応コマンドが広く、プリアンブルのマクロを登録しやすい |
 | TikZプレビュー | 実TeXで `standalone` コンパイル → `dvisvgm` で SVG 化 | TikZ は実エンジンでないと正確に描けないため |
 | 設定ファイル | TOML（`%APPDATA%/TeXture/config.toml`） | 手で編集しやすい |
 

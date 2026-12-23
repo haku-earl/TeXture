@@ -49,6 +49,19 @@ pub struct EditorConfig {
     pub auto_save: bool,
     /// 全角スペースと行末空白を表示する
     pub show_whitespace: bool,
+    /// カーソルのある数式のプレビュー
+    pub math_preview: MathPreview,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MathPreview {
+    /// 数式の下に出す
+    #[default]
+    Tooltip,
+    /// 数式の終わりの行末に出す
+    Inline,
+    Off,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -84,6 +97,7 @@ impl Default for EditorConfig {
         EditorConfig {
             auto_save: false,
             show_whitespace: true,
+            math_preview: MathPreview::default(),
         }
     }
 }
@@ -197,6 +211,9 @@ pub const TEMPLATE: &str = r#"# TeXture の設定ファイル
 # 全角スペースと行末空白を表示する
 # show_whitespace = true
 
+# カーソルのある数式のプレビュー。"tooltip"（数式の下）、"inline"（行末）、"off"（出さない）
+# math_preview = "tooltip"
+
 [pdf]
 # エディタのカーソルを動かすたびに、PDF の対応する位置を表示する（Ctrl+Alt+J を押さなくても順方向検索する）
 # sync_on_cursor = false
@@ -282,6 +299,7 @@ auxdir = "out"
 
 [editor]
 auto_save = true
+math_preview = "inline"
 
 [pdf]
 sync_on_scroll = true
@@ -296,6 +314,7 @@ sync_on_scroll = true
         assert_eq!(c.build.default_recipe, "uplatex");
         assert!(c.editor.auto_save);
         assert!(c.editor.show_whitespace);
+        assert_eq!(c.editor.math_preview, MathPreview::Inline);
     }
 
     #[test]

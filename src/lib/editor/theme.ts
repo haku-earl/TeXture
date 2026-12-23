@@ -129,6 +129,34 @@ export const editorTheme = EditorView.theme(
       fontFamily: 'var(--font-mono)',
       fontSize: '12px',
     },
+    '.cm-mathPreview': {
+      boxSizing: 'border-box',
+      maxWidth: 'min(900px, 80vw)',
+      maxHeight: '50vh',
+      overflow: 'auto',
+      padding: '6px 10px',
+      fontFamily: 'var(--font-mixed)',
+      fontSize: '16px',
+    },
+    '.cm-mathPreview-inline': {
+      display: 'inline-block',
+      verticalAlign: 'middle',
+      marginLeft: '2em',
+      padding: '0 8px',
+      borderLeft: '2px solid var(--border)',
+      userSelect: 'none',
+    },
+    '.cm-mathPreview-math svg': {
+      display: 'block',
+    },
+    '.cm-mathPreview-stale .cm-mathPreview-math': {
+      opacity: '0.4',
+    },
+    '.cm-mathPreview-note': {
+      color: 'var(--fg-muted)',
+      fontSize: '12px',
+      whiteSpace: 'pre-wrap',
+    },
     '.cm-snippetField': {
       backgroundColor: 'rgba(122, 162, 247, 0.18)',
     },

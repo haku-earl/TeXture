@@ -43,10 +43,24 @@ function pdfjsResources(): Plugin {
   }
 }
 
+/** MathJax の配布物はソースマップの元のファイルを含まないので、開発中に 1 ファイルずつ出る警告を防ぐ */
+function mathjaxWithoutSourcemaps(): Plugin {
+  return {
+    name: 'texture-mathjax-sourcemaps',
+    apply: 'serve',
+    load(id) {
+      const file = id.split('?')[0]
+      if (file.includes('/node_modules/@mathjax/') && file.endsWith('.js')) {
+        return { code: readFileSync(file, 'utf-8').replace(/\/\/# sourceMappingURL=.*\s*$/, ''), map: null }
+      }
+    },
+  }
+}
+
 // https://vite.dev/config/
 // Tauri 向けの設定: https://v2.tauri.app/start/frontend/vite/
 export default defineConfig({
-  plugins: [svelte(), pdfjsResources()],
+  plugins: [svelte(), pdfjsResources(), mathjaxWithoutSourcemaps()],
   // Rust 側のエラー表示を Vite が消さないようにする
   clearScreen: false,
   server: {
@@ -58,6 +72,12 @@ export default defineConfig({
       ignored: ['**/src-tauri/**'],
     },
   },
+  // 後から読む字形のファイルが同じ実体に登録されるように、開発中もまとめない（mhchemparser は CommonJS なので変換が要る）
+  optimizeDeps: {
+    exclude: ['@mathjax/src', '@mathjax/mathjax-newcm-font'],
+    include: ['@mathjax/src > mhchemparser'],
+  },
+  worker: { format: 'es' },
   envPrefix: ['VITE_', 'TAURI_ENV_'],
   build: {
     // デスクトップアプリでローカルから読み込むので、PDF.js・CodeMirror を含む大きなチャンクでも問題ない

@@ -1,0 +1,49 @@
+\documentclass[uplatex,dvipdfmx]{jsarticle}
+% 数式プレビュー（SPEC.md §4.5）の見本。数式の中にカーソルを置いて確認する。
+\usepackage{amsmath,amssymb,mathtools,bm,graphicx}
+\usepackage{mymath}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[2][2]{\left\lVert #2 \right\rVert_{#1}}
+\newcommand{\vect}[1]{\mbox{\boldmath $#1$}}
+\DeclarePairedDelimiter{\abs}{\lvert}{\rvert}
+\def\pair#1#2{\left\langle #1, #2 \right\rangle}
+
+\begin{document}
+
+\section{自作の命令}
+\begin{align}
+  \norm{\vect{x}}^2 &= \pair{\vect{x}}{\vect{x}} = \sum_{i=1}^{n} \abs{x_i}^2
+    \qquad (\vect{x} \in \R^n) \label{eq:norm} \\
+  \pdiff[2]{u}{t} &= c^2 \pdiff[2]{u}{x} % 波動方程式
+    \quad \text{（$c$ は波の速さ）} \label{eq:wave} \\
+  \hat{\theta} &= \argmax_{\theta \in \R} \prod_{i=1}^{n} p(x_i \mid \theta)
+\end{align}
+
+\section{いろいろな書き方}
+文中の数式 $e^{i\pi} + 1 = 0$ と \(\int_0^1 x^2\,dx = \frac{1}{3}\) です。
+\[
+  \begin{pmatrix} a & b \\ c & d \end{pmatrix}^{-1}
+    = \frac{1}{ad - bc} \begin{pmatrix} d & -b \\ -c & a \end{pmatrix}
+\]
+$$ \lim_{n \to \infty} \left( 1 + \frac{1}{n} \right)^n = e $$
+\begin{equation}
+  \abs*{\frac{x}{2}} =
+  \begin{cases}
+    x / 2 & (x \ge 0) \\
+    -x / 2 & (x < 0)
+  \end{cases}
+\end{equation}
+\begin{gather*}
+  \sin^2\theta + \cos^2\theta = 1 \\
+  \bm{A}\bm{v} = \lambda\bm{v}
+\end{gather*}
+\begin{multline}
+  (a + b)^5 = a^5 + 5a^4b + 10a^3b^2 \\
+    + 10a^2b^3 + 5ab^4 + b^5
+\end{multline}
+
+\section{プレビューできないもの}
+PDF には出ますが、プレビューでは「プレビュー不可」になります: $\rotatebox{30}{$x$} + y$
+
+\end{document}
