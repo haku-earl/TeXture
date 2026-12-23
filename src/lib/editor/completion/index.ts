@@ -63,13 +63,17 @@ async function argumentCompletions(
   }
 }
 
-export function completionSource(project: CompletionProject) {
+/** `path` は編集中のファイル */
+export function completionSource(project: CompletionProject, path: string) {
   return (context: CompletionContext): CompletionResult | null | Promise<CompletionResult | null> => {
     const { state, pos } = context
     if (inComment(state, pos)) return null
 
     const command = commandStart(state, pos)
     if (command !== null) {
+      // 打っている途中の命令は除く（`\newcommand{\fo` の `\fo` を候補に出さない）
+      const typing = ' '.repeat(pos - command)
+      project.sync(path, state.sliceDoc(0, command) + typing + state.sliceDoc(pos))
       return {
         from: command,
         options: commandCompletions(project.data, inMath(state, pos)),
@@ -78,7 +82,10 @@ export function completionSource(project: CompletionProject) {
     }
 
     const argument = argumentContext(state, pos)
-    if (argument) return argumentCompletions(context, argument, project)
+    if (argument) {
+      project.sync(path, state.doc.toString())
+      return argumentCompletions(context, argument, project)
+    }
 
     // スニペットは、2 文字以上打った語が prefix の始まりと一致したときだけ出す（文章を書く邪魔をしない）
     const word = context.matchBefore(/[A-Za-z][A-Za-z0-9]*$/)
@@ -100,7 +107,7 @@ function newlineIfComplete(view: EditorView): boolean {
   return false
 }
 
-export function latexCompletion(project: CompletionProject): Extension {
+export function latexCompletion(project: CompletionProject, path: string): Extension {
   return [
     // Tab でも確定する（VSCode と同じ）。スニペットの次の場所への移動より優先する
     Prec.highest(
@@ -109,6 +116,6 @@ export function latexCompletion(project: CompletionProject): Extension {
         { key: 'Tab', run: acceptCompletion },
       ]),
     ),
-    autocompletion({ override: [completionSource(project)], icons: false }),
+    autocompletion({ override: [completionSource(project, path)], icons: false }),
   ]
 }

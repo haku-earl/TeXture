@@ -1,5 +1,6 @@
 // 補完の候補のもとになる、文書とこのパソコンの情報。
-// 文書の定義の読み直しは、保存したときとファイルを切り替えたときに行う（CLAUDE.md §6）。
+// 文書全体の読み直しは、保存したときとファイルを切り替えたときに行う。
+// 編集中のファイルだけは、候補を出すたびに今の内容を読む（CLAUDE.md §6）。
 
 import * as ipc from '../../ipc'
 import { dirname, pathKey } from '../../paths'
@@ -14,6 +15,8 @@ export class CompletionProject {
   base: string | null = null
 
   #extractor = new Extractor()
+  /** 最後に読んだ全ファイル */
+  #files: SourceFile[] = []
   #installed: Promise<ipc.InstalledPackages> | null = null
   #generation = 0
 
@@ -30,6 +33,7 @@ export class CompletionProject {
     const merged = files.map((f) => ({ path: f.path, text: edited.get(pathKey(f.path)) ?? f.text }))
     // まだどこからも \input していないファイルを編集している
     if (!files.some((f) => pathKey(f.path) === pathKey(active.path))) merged.push(active)
+    this.#files = merged
     this.data = this.#extractor.build(merged)
     // 初めて \usepackage{ を打ったときに待たせないよう、先に調べておく
     void this.installed()
@@ -37,8 +41,18 @@ export class CompletionProject {
     this.base = dirname(root ?? active.path)
   }
 
+  /** 編集中のファイルの今の内容を反映する。ほかのファイルは前に読んだ結果を使う */
+  sync(path: string, text: string) {
+    const file = this.#files.find((f) => pathKey(f.path) === pathKey(path))
+    // まだ文書全体を読んでいない（すぐ後に refresh が読む）
+    if (!file || file.text === text) return
+    this.#files = this.#files.map((f) => (f === file ? { path: f.path, text } : f))
+    this.data = this.#extractor.build(this.#files)
+  }
+
   clear() {
     this.#generation++
+    this.#files = []
     this.data = EMPTY_DATA
     this.folder = null
     this.base = null

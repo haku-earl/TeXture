@@ -34,7 +34,7 @@ function project(text = ''): CompletionProject {
 
 async function complete(text: string, p = project(), explicit = false): Promise<CompletionResult | null> {
   const { state, pos } = at(text)
-  return completionSource(p)(new CompletionContext(state, pos, explicit))
+  return completionSource(p, 'C:\\文書\\main.tex')(new CompletionContext(state, pos, explicit))
 }
 
 const labels = (r: CompletionResult | null) => r?.options.map((o) => o.label) ?? null
@@ -42,7 +42,7 @@ const labels = (r: CompletionResult | null) => r?.options.map((o) => o.label) ??
 /** 候補 `label` を確定した後の文書（カーソルは `|`、選択は `<` `>`） */
 async function accept(text: string, label: string, p = project()): Promise<string> {
   const { state, pos } = at(text)
-  const result = await completionSource(p)(new CompletionContext(state, pos, false))
+  const result = await completionSource(p, 'C:\\文書\\main.tex')(new CompletionContext(state, pos, false))
   const option = result?.options.find((o) => o.label === label) as Completion
   expect(option, `${label} が候補に無い`).toBeTruthy()
   const view = {

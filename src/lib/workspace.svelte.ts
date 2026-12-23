@@ -303,7 +303,7 @@ export class Workspace {
     }
     if (!isEditable(basename(path))) return
     // 補完は TeX のファイルだけ
-    const options = { ...this.editorOptions, completion: /\.bib$|latexmkrc$/i.test(path) ? undefined : this.completion }
+    const options = { ...this.editorOptions, completion: /\.bib$|latexmkrc$/i.test(path) ? undefined : { project: this.completion, path } }
     try {
       const doc = new Doc(path, await ipc.readTextFile(path), options, {
         onChange: (d) => this.#scheduleAutoSave(d),

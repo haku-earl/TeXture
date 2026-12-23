@@ -71,8 +71,8 @@ const vscodeKeymap = [
 export interface EditorOptions {
   /** 全角スペースと行末空白を表示する */
   showWhitespace: boolean
-  /** 補完のもとになる文書の情報。無ければ補完しない（.bib など） */
-  completion?: CompletionProject
+  /** 補完のもとになる文書の情報と、このファイルのパス。無ければ補完しない（.bib など） */
+  completion?: { project: CompletionProject; path: string }
 }
 
 export const DEFAULT_EDITOR_OPTIONS: EditorOptions = { showWhitespace: true }
@@ -111,7 +111,7 @@ function baseExtensions(options: EditorOptions): Extension[] {
     latex(),
     latexFolding(),
     dollarMatching(),
-    options.completion ? latexCompletion(options.completion) : [],
+    options.completion ? latexCompletion(options.completion.project, options.completion.path) : [],
     options.showWhitespace ? whitespaceVisibility() : [],
     editorTheme,
   ]
