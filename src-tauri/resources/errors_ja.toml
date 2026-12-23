@@ -501,14 +501,99 @@ title = '文献の書き方が正しくありません（, か } が必要です
 hint = 'すぐ前の行の終わりの , を忘れていないか、{ } や " " が閉じられているか確認してください。'
 
 [[rule]]
-pattern = '''^I was expecting an? (.+)$'''
+pattern = '''^I was expecting a `\{' or a `\('$'''
+title = '文献の書き方が正しくありません（{ が必要です）'
+hint = '@article{キー, のように、種類の名前のすぐ後ろに { を書いてください。'
+
+[[rule]]
+pattern = '''^I was expecting an? [`"](.)['"]$'''
 title = '文献の書き方が正しくありません（$1 が必要です）'
 hint = 'この行か、すぐ前の行の終わりの , や } を忘れていないか確認してください。'
 
 [[rule]]
-pattern = '''^I couldn't open (?:database|style) file (.+)$'''
-title = 'ファイル「$1」が見つかりません'
-hint = '\bibliography や \bibliographystyle の名前の綴りを確認してください。'
+pattern = '''^You're missing an entry type$'''
+title = '文献の種類が書かれていません'
+hint = '@article{ のように、@ のすぐ後ろに種類を書いてください。'
+
+[[rule]]
+pattern = '''^(?:empty|to sort,|all relevant|there's|can't use) .+ in$'''
+title = '文献のキーが書かれていません'
+hint = '@article{キー, のように、\cite で使う名前を書いてください。'
+
+[[rule]]
+pattern = '''^You're missing a field name$'''
+title = '文献の項目の名前（title など）がありません'
+hint = '余分な文字が無いか確認してください。.bib の { } の中では、% はコメントになりません。'
+
+[[rule]]
+pattern = '''^You're missing a field part$'''
+title = '文献の項目の値がありません'
+hint = '= の後ろに、{ } か " " で囲んだ値を書いてください。'
+
+[[rule]]
+pattern = '''^You're missing a string name$'''
+title = '@string の名前か、項目の値が正しくありません'
+hint = '値は { } か " " で囲んでください。@string は @string{名前 = {…}} と書きます。'
+
+[[rule]]
+pattern = '''^"(.)" immediately follows '''
+title = '文献の名前の中に、使えない文字「$1」があります'
+hint = '項目の名前や種類の名前に、余分な記号が付いていないか確認してください。'
+
+[[rule]]
+pattern = '''^Unbalanced braces$'''
+title = '文献の { と } の数が合っていません'
+hint = 'この行の値の中で、{ と } が組になっているか確認してください。'
+
+[[rule]]
+pattern = '''^Illegal end of database file$'''
+title = '文献が閉じられないまま、ファイルが終わりました'
+hint = '@article{ … } の終わりの } と、値を囲む { } や " " が閉じられているか確認してください。'
+
+[[rule]]
+pattern = '''^Missing "(.)" in (string|preamble) command$'''
+title = '@$2 が閉じられていません（$1 が必要です）'
+hint = 'すぐ前の @$2 の終わりに $1 があるか確認してください。'
+
+[[rule]]
+pattern = '''^I'm ignoring (.+)'s extra "(.+?)" field$'''
+title = '文献「$1」に $2 が 2 つ以上あります'
+hint = '最初の $2 だけが使われ、この行の $2 は無視されます。使うほうを 1 つだけ残してください。'
+
+[[rule]]
+pattern = '''^string name "(.+?)" is undefined$'''
+title = '文献の値「$1」が { } で囲まれていません'
+hint = '{$1} のように囲んでください。@string で決めた短い名前を使うつもりなら、その綴りと、先に定義してあるかを確認してください。'
+
+[[rule]]
+pattern = '''^string name "(.+?)" is used in its own definition$'''
+title = '@string の「$1」の定義の中で、「$1」自身が使われています'
+hint = '別の名前を使うか、値を { } で囲んでください。'
+
+[[rule]]
+pattern = '''^entry type for "(.+?)" isn't style-file defined$'''
+title = '文献「$1」の種類（@ の後ろの名前）は、この文献スタイルでは使えません'
+hint = '@article・@book・@inproceedings などの綴りを確認してください。Web ページは、@online が使えないスタイルでは @misc で書きます。'
+
+[[rule]]
+pattern = '''^Too many commas in name (\d+) of "(.*)" for entry (.+)$'''
+title = '文献「$3」の $1 人目の名前に , が多すぎます'
+hint = '2 人以上の名前は、, ではなく and で区切ってください（例: 山田 太郎 and 鈴木 花子）。'
+
+[[rule]]
+pattern = '''^Name (\d+) in "(.*)" has a comma at the end for entry (.+)$'''
+title = '文献「$3」の $1 人目の名前が , で終わっています'
+hint = '余分な , を消してください。2 人以上の名前は and で区切ります（例: 山田 太郎 and 鈴木 花子）。'
+
+[[rule]]
+pattern = '''^A bad cross reference---entry "(.+?)" refers to entry "(.+?)"'''
+title = '文献「$1」の crossref に書かれた「$2」がありません'
+hint = 'crossref のキーの綴りと、.bib ファイルに「$2」があるかを確認してください。'
+
+[[rule]]
+pattern = '''^you've nested cross references--entry "(.+?)" refers to entry "(.+?)"'''
+title = '文献「$1」の crossref の先「$2」にも crossref があります'
+hint = 'crossref は 1 段だけ使えます。「$2」の crossref を消してください。'
 
 [[rule]]
 pattern = '''^Repeated entry'''
@@ -516,13 +601,95 @@ title = '同じキーの文献が 2 つ以上あります'
 hint = 'どちらかのキーを変えるか、消してください。'
 
 [[rule]]
+pattern = '''^Case mismatch error between cite keys (\S+) and (\S+)$'''
+title = '引用のキー「$1」と「$2」が混ざっています（大文字と小文字の違い）'
+hint = '\cite に書くキーを、どちらかに揃えてください。'
+
+[[rule]]
+pattern = '''^White space in argument$'''
+title = '引用のキーか、文献ファイルの名前に空白が入っています'
+hint = '\cite と \bibliography の { } の中の空白を消してください。'
+
+[[rule]]
+pattern = '''^I couldn't open (?:database|style) file (.+)$'''
+title = 'ファイル「$1」が見つかりません'
+hint = '\bibliography や \bibliographystyle の名前の綴りを確認してください。'
+
+[[rule]]
+pattern = '''^This database file appears more than once: (.+)$'''
+title = '文献ファイル「$1」が 2 回以上指定されています'
+hint = '\bibliography の { } の中で、同じ名前を 1 つにしてください。'
+
+[[rule]]
+pattern = '''^I found no \\citation commands$'''
+title = '\cite で引用した文献がありません'
+hint = '文献の一覧には、\cite で引用したものだけが載ります。引用していないものも載せるときは \nocite{*} を書いてください。'
+
+[[rule]]
+pattern = '''^I found no \\bibstyle command$'''
+title = '\bibliographystyle がありません'
+hint = '\bibliography の前に、\bibliographystyle{jplain} のように文献の形式を書いてください。'
+
+[[rule]]
+pattern = '''^I found no \\bibdata command$'''
+title = '\bibliography がありません'
+hint = '文献の一覧を出す場所に \bibliography{ファイル名} を書いてください。'
+
+[[rule]]
+pattern = '''^Illegal, another \\bib(data|style) command$'''
+title = '\bibliography か \bibliographystyle が 2 回以上書かれています'
+hint = '1 つにまとめてください。.bib が複数あるときは \bibliography{a,b} のように書きます。'
+
+# すぐ前のエラー（ファイルが見つからない、キーに空白がある）の結果
+[[rule]]
+pattern = '''^I found no (?:style file|database files|cite keys)$'''
+skip = true
+
+[[rule]]
 pattern = '''^Bib file not found: (.+)$'''
 title = '文献ファイル「$1」が見つかりません'
 hint = '\bibliography に書いた名前の綴りと、ファイルの場所を確認してください。見つかるまで、文献は処理されません。'
 
 [[rule]]
+pattern = '''^empty (.+?) in (.+)'s crossref of (.+)$'''
+title = '文献「$2」の crossref の先「$3」に $1 がありません'
+
+[[rule]]
+pattern = '''^empty (\S+) and (\S+) in (.+)$'''
+title = '文献「$3」に $1 も $2 もありません'
+hint = 'どちらか 1 つを書いてください。'
+
+[[rule]]
 pattern = '''^empty (.+?) in (.+)$'''
 title = '文献「$2」に $1 がありません'
+
+[[rule]]
+pattern = '''^all relevant fields are empty in (.+)$'''
+title = '文献「$1」の中身がありません'
+
+[[rule]]
+pattern = '''^there's a (\S+) but no (\S+) in (.+)$'''
+title = '文献「$3」には $1 がありますが、$2 がありません'
+
+[[rule]]
+pattern = '''^can't use both (\S+) and (\S+) fields in (.+)$'''
+title = '文献「$3」では、$1 と $2 を両方は使えません'
+hint = 'この種類の文献では、どちらか 1 つだけを書いてください。'
+
+[[rule]]
+pattern = '''^to sort, need (.+), or key in (.+)$'''
+title = '文献「$2」を並べる順番が決められません'
+hint = '$1 か key のどれかを書いてください。'
+
+[[rule]]
+pattern = '''^to sort, need (.+) or key in (.+)$'''
+title = '文献「$2」を並べる順番が決められません'
+hint = '$1 か key を書いてください。'
+
+[[rule]]
+pattern = '''^need (.+?),? or (\S+) for (.+) to crossref (.+)$'''
+title = '文献「$3」の crossref の先「$4」を示す情報がありません'
+hint = '$1, $2 のどれかを書いてください。'
 
 # 本文の警告（「文献「…」がありません」）と同じ内容
 [[rule]]

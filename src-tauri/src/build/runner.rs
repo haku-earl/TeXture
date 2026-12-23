@@ -1,6 +1,7 @@
 //! ビルドのプロセスを起動し、出力を逐次送り、キャンセルする。
 //! 新しいビルドを始めるときは、実行中のビルドを止めて終わるのを待ってから起動する（SPEC.md §4.2）。
 
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -13,7 +14,7 @@ use std::time::{Duration, Instant, SystemTime};
 use serde::Serialize;
 
 use super::{Plan, join_dir, parse_dir_report};
-use crate::log_parser::{self, Problem};
+use crate::log_parser::{self, Message, Problem};
 
 /// 出力をまとめて送る間隔と、1 回に送る最大行数
 const FLUSH_INTERVAL: Duration = Duration::from_millis(50);
@@ -90,6 +91,9 @@ struct Running {
     done: mpsc::Receiver<()>,
 }
 
+/// 文書とビルドのしかた（フォルダと、コマンドの引数）
+type DocumentKey = (PathBuf, Vec<String>);
+
 /// 実行中のビルドを 1 つだけ持つ
 #[derive(Default)]
 pub struct BuildManager {
@@ -97,6 +101,8 @@ pub struct BuildManager {
     /// 「前のビルドを止める → 次を起動する」を同時に 2 つ走らせないための鍵
     start_lock: Mutex<()>,
     next_id: AtomicU64,
+    /// 次のビルドに引き継ぐメッセージ
+    kept: Mutex<HashMap<DocumentKey, Vec<Message>>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -122,6 +128,7 @@ impl BuildManager {
         let started = Instant::now();
         let pdf = plan.pdf_path();
         let pdf_before = pdf.as_deref().and_then(modified);
+        let log_before = plan.log_path().as_deref().and_then(modified);
 
         let mut command = Command::new(&plan.program);
         command
@@ -164,13 +171,26 @@ impl BuildManager {
         thread::spawn(move || {
             let (status, exit_code, output) = stream_until_exit(child, id, &sink, &cancelled);
             let pdf_after = pdf.as_deref().and_then(modified);
-            let problems = match status {
-                BuildStatus::Cancelled => Vec::new(),
-                _ => {
-                    let log = plan.log_path().and_then(|p| std::fs::read(p).ok());
-                    let failed = status != BuildStatus::Success;
-                    log_parser::analyze(&plan.cwd, &log.unwrap_or_default(), &output, failed)
-                }
+            let pdf_updated = pdf_after.is_some() && pdf_after != pdf_before;
+            let key = (plan.cwd.clone(), plan.args.clone());
+            let mut kept = lock(&manager.kept).remove(&key).unwrap_or_default();
+            // キャンセルしたビルドは、どこまで進んだか分からないので引き継がない
+            let problems = if status == BuildStatus::Cancelled {
+                Vec::new()
+            } else {
+                let read = |p: Option<PathBuf>| p.and_then(|p| std::fs::read(p).ok());
+                let log = plan.log_path();
+                let build = log_parser::Build {
+                    log: &read(log.clone()).unwrap_or_default(),
+                    blg: &read(log.as_ref().map(|p| p.with_extension("blg"))).unwrap_or_default(),
+                    output: &output,
+                    failed: status != BuildStatus::Success,
+                    log_updated: log.as_deref().and_then(modified) != log_before,
+                    pdf_updated,
+                };
+                let problems = log_parser::analyze(&plan.cwd, &build, &mut kept);
+                lock(&manager.kept).insert(key, kept);
+                problems
             };
             sink(BuildEvent::Finished(BuildFinished {
                 id,
@@ -180,7 +200,7 @@ impl BuildManager {
                 pdf: pdf
                     .filter(|_| pdf_after.is_some())
                     .map(|p| p.to_string_lossy().into_owned()),
-                pdf_updated: pdf_after.is_some() && pdf_after != pdf_before,
+                pdf_updated,
                 problems,
                 message: None,
             }));

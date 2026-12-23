@@ -12,7 +12,7 @@ expression: analyze_fixture(&name)
     "hint": "すぐ前の行の終わりの , を忘れていないか、{ } や \" \" が閉じられているか確認してください。",
     "token": null,
     "near": null,
-    "raw": "I was expecting a `,' or a `}'---line 10 of file broken.bib",
+    "raw": "I was expecting a `,' or a `}'---line 10 of file broken.bib\n :   \n :   title = {カンマ忘れ},",
     "untranslated": false
   },
   {

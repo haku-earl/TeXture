@@ -20,6 +20,10 @@ pub enum Search {
     File(String),
     /// 文献のキー（.bib の中の項目）
     Entry(String),
+    /// 引用のキー（`\cite` の中）
+    Citation(String),
+    /// 命令（最後に書かれたところ）
+    Command(&'static str),
 }
 
 /// TeX が自動で作るファイル（利用者が開いて直すものではない）
@@ -132,11 +136,9 @@ impl Sources {
     fn find(&mut self, search: &Search) -> Option<(PathBuf, u32)> {
         self.load();
         match search {
-            Search::Entry(key) => self.first(|l| {
-                l.trim_start().starts_with('@')
-                    && l.split_once('{')
-                        .is_some_and(|(_, rest)| rest.trim().trim_end_matches(',') == key)
-            }),
+            Search::Entry(key) => self.first(|l| is_entry(l, key)),
+            Search::Citation(key) => self.first(|l| l.contains("\\cite") && in_braces(l, key)),
+            Search::Command(command) => self.positions(|l| l.contains(command)).pop(),
             // 重複したラベルは、後から定義されたほうを示す
             Search::Label(name) => {
                 let label = format!("\\label{{{name}}}");
@@ -216,6 +218,15 @@ fn in_braces(line: &str, name: &str) -> bool {
     })
 }
 
+/// `@article{key,` のように、文献の項目が始まる行か（BibTeX はキーの大文字と小文字を区別しない）
+fn is_entry(line: &str, key: &str) -> bool {
+    line.trim_start().starts_with('@')
+        && line.split_once('{').is_some_and(|(_, rest)| {
+            let name = rest.split(',').next().unwrap_or_default();
+            name.trim().eq_ignore_ascii_case(key)
+        })
+}
+
 /// 閉じ忘れた引数の始まりの文字（空白と、最初の段落の終わりより後ろを除く）
 fn argument_start(text: &str) -> Vec<char> {
     let text = text.trim_start().trim_start_matches('{');
@@ -248,6 +259,14 @@ mod tests {
         assert!(in_braces(r"\input{./章/第1章}", "章/第1章"));
         assert!(!in_braces(r"\usepackage{xcolor-extra}", "xcolor"));
         assert!(!in_braces("xcolor の説明", "xcolor"));
+    }
+
+    #[test]
+    fn 文献の始まり() {
+        assert!(is_entry("@article{yamada2020,", "yamada2020"));
+        assert!(is_entry(" @Book { Yamada , title = {題名},", "yamada"));
+        assert!(!is_entry("@article{yamada2020b,", "yamada2020"));
+        assert!(!is_entry("  title = {yamada2020},", "yamada2020"));
     }
 
     #[test]

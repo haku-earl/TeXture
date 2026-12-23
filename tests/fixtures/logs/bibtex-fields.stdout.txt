@@ -1,0 +1,293 @@
+Initial Win CP for (console input, console output, system): (CP65001, CP65001, CP65001)
+I changed them all to CP65001
+Rc files read:
+  NONE
+Latexmk: This is Latexmk, John Collins, 27 Dec. 2024. Version 4.86a.
+Latexmk: making output directory 'pdf'
+Latexmk: making auxiliary directory 'out'
+No existing .aux file, so I'll make a simple one, and require run of *latex.
+Latexmk: applying rule 'latex'...
+Rule 'latex':  Reasons for rerun
+Category 'other':
+  Rerun of 'latex' forced or previously required:
+    Reason or flag: 'Initial setup'
+
+------------
+Run number 1 of rule 'latex'
+------------
+------------
+Running 'uplatex  -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -recorder -output-directory="out"  "bibtex-fields.tex"'
+------------
+This is e-upTeX, Version 3.141592653-p4.1.2-u2.00-250202-2.6 (utf8.uptex) (TeX Live 2025) (preloaded format=uplatex)
+ \write18 enabled.
+entering extended mode
+(./bibtex-fields.tex
+pLaTeX2e <2023-02-14u04>+1, based on
+LaTeX2e <2024-11-01> patch level 2
+L3 programming layer <2025-04-29>
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jsarticle.cls
+Document Class: jsarticle 2025/04/27 jsclasses (okumura, texjporg)
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jslogo.sty))
+(c:/texlive/2025/texmf-dist/tex/latex/l3backend/l3backend-dvipdfmx.def)
+(out/bibtex-fields.aux)
+No file bibtex-fields.bbl.
+
+[1] (out/bibtex-fields.aux) )
+Output written on out/bibtex-fields.dvi (1 page, 324 bytes).
+SyncTeX written on out/bibtex-fields.synctex.gz.
+
+Transcript written on out/bibtex-fields.log.
+Latexmk: Moving 'out/bibtex-fields.dvi' to 'pdf/bibtex-fields.dvi'
+Latexmk: Moving 'out/bibtex-fields.synctex.gz' to 'pdf/bibtex-fields.synctex.gz'
+Latexmk: Getting log file 'out/bibtex-fields.log'
+Latexmk: Examining 'out/bibtex-fields.fls'
+Latexmk: Examining 'out/bibtex-fields.log'
+Latexmk: Log file says output to 'out/bibtex-fields.dvi'
+Latexmk: Found bibliography file(s):
+  ./fields.bib
+Latexmk: Bst file not found in search path:
+  jplain.bst
+Latexmk: applying rule 'bibtex out/bibtex-fields'...
+Rule 'bibtex out/bibtex-fields':  Reasons for rerun
+Category 'other':
+  Rerun of 'bibtex out/bibtex-fields' forced or previously required:
+    Reason or flag: 'Initial set up of rule'
+
+------------
+Run number 1 of rule 'bibtex out/bibtex-fields'
+------------
+====== ENV{BIBINPUTS} changed to 'C:/doc;out;C:\doc\out;'
+Latexmk: Change directory to 'out/'.
+To assist finding of files in document directory, I set
+  BIBINPUTS='C:/doc;out;C:\doc\out;'
+  BSTINPUTS='C:/doc;'.
+------------
+Running 'pbibtex  "bibtex-fields.aux"'
+------------
+This is upBibTeX, Version 0.99d-j0.36-u2.00 (utf8.euc) (TeX Live 2025)
+The top-level auxiliary file: bibtex-fields.aux
+The style file: jplain.bst
+Database file #1: fields.bib
+Warning--I'm ignoring 同じ項目が2つ's extra "title" field
+--line 4 of file fields.bib
+Warning--string name "zasshi" is undefined
+--line 12 of file fields.bib
+Warning--entry type for "知らない種類" isn't style-file defined
+--line 16 of file fields.bib
+You're missing a field name---line 63 of file fields.bib
+ :   author = {山田 太郎}, 
+ :                         % 説明
+I'm skipping whatever remains of this entry
+Repeated entry---line 67 of file fields.bib
+ : @article{著者なし
+ :                  ,
+I'm skipping whatever remains of this entry
+Illegal end of database file---line 74 of file fields.bib
+ : }
+ :  
+I'm skipping whatever remains of this entry
+A bad cross reference---entry "無い参照先"
+refers to entry "nosuchkey", which doesn't exist
+Too many commas in name 1 of "山田, 鈴木, 佐藤, 田中" for entry 名前の区切り
+while executing---line 1345 of file jplain.bst
+Name 1 in "山田 太郎," has a comma at the end for entry 名前の終わり
+while executing---line 1345 of file jplain.bst
+Warning--to sort, need author, editor, or key in 著者なし
+Warning--to sort, need author or key in 
+Warning--empty author in 
+Warning--empty journal in 
+Warning--empty author and editor in 著者なし
+Too many commas in name 1 of "山田, 鈴木, 佐藤, 田中" for entry 名前の区切り
+while executing---line 1380 of file jplain.bst
+Too many commas in name 1 of "山田, 鈴木, 佐藤, 田中" for entry 名前の区切り
+while executing---line 1380 of file jplain.bst
+Warning--empty title in コメント
+Warning--empty journal in コメント
+Warning--empty year in コメント
+Warning--empty title in 閉じ忘れ
+Warning--empty journal in 閉じ忘れ
+Warning--empty year in 閉じ忘れ
+Warning--empty booktitle in 無い参照先
+Warning--empty year in 無い参照先
+Warning--empty journal in 囲み忘れ
+Name 1 in "山田 太郎," has a comma at the end for entry 名前の終わり
+while executing---line 1380 of file jplain.bst
+Name 1 in "山田 太郎," has a comma at the end for entry 名前の終わり
+while executing---line 1380 of file jplain.bst
+Warning--there's a number but no volume in 名前の終わり
+Warning--can't use both author and editor fields in 著者と編者
+(There were 10 error messages)
+Latexmk: Change directory back to 'C:/doc'
+Latexmk: applying rule 'latex'...
+Rule 'latex':  Reasons for rerun
+Changed files or newly in use/created:
+  out/bibtex-fields.aux
+  out/bibtex-fields.bbl
+
+------------
+Run number 2 of rule 'latex'
+------------
+------------
+Running 'uplatex  -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -recorder -output-directory="out"  "bibtex-fields.tex"'
+------------
+This is e-upTeX, Version 3.141592653-p4.1.2-u2.00-250202-2.6 (utf8.uptex) (TeX Live 2025) (preloaded format=uplatex)
+ \write18 enabled.
+entering extended mode
+(./bibtex-fields.tex
+pLaTeX2e <2023-02-14u04>+1, based on
+LaTeX2e <2024-11-01> patch level 2
+L3 programming layer <2025-04-29>
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jsarticle.cls
+Document Class: jsarticle 2025/04/27 jsclasses (okumura, texjporg)
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jslogo.sty))
+(c:/texlive/2025/texmf-dist/tex/latex/l3backend/l3backend-dvipdfmx.def)
+(out/bibtex-fields.aux) (out/bibtex-fields.bbl)
+[1] (out/bibtex-fields.aux)
+
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
+ )
+Output written on out/bibtex-fields.dvi (1 page, 1000 bytes).
+SyncTeX written on out/bibtex-fields.synctex.gz.
+
+Transcript written on out/bibtex-fields.log.
+Latexmk: Moving 'out/bibtex-fields.dvi' to 'pdf/bibtex-fields.dvi'
+Latexmk: Moving 'out/bibtex-fields.synctex.gz' to 'pdf/bibtex-fields.synctex.gz'
+Latexmk: Getting log file 'out/bibtex-fields.log'
+Latexmk: Examining 'out/bibtex-fields.fls'
+Latexmk: Examining 'out/bibtex-fields.log'
+Latexmk: Found input bbl file 'out/bibtex-fields.bbl'
+Latexmk: References changed.
+Latexmk: Log file says output to 'out/bibtex-fields.dvi'
+Latexmk: Found bibliography file(s):
+  ./fields.bib
+Latexmk: Bst file not found in search path:
+  jplain.bst
+Latexmk: applying rule 'bibtex out/bibtex-fields'...
+Rule 'bibtex out/bibtex-fields':  Reasons for rerun
+Changed files or newly in use/created:
+  out/bibtex-fields.aux
+
+------------
+Run number 2 of rule 'bibtex out/bibtex-fields'
+------------
+====== ENV{BIBINPUTS} changed to 'C:/doc;out;C:\doc\out;'
+Latexmk: Change directory to 'out/'.
+To assist finding of files in document directory, I set
+  BIBINPUTS='C:/doc;out;C:\doc\out;'
+  BSTINPUTS='C:/doc;'.
+------------
+Running 'pbibtex  "bibtex-fields.aux"'
+------------
+This is upBibTeX, Version 0.99d-j0.36-u2.00 (utf8.euc) (TeX Live 2025)
+The top-level auxiliary file: bibtex-fields.aux
+The style file: jplain.bst
+Database file #1: fields.bib
+Warning--I'm ignoring 同じ項目が2つ's extra "title" field
+--line 4 of file fields.bib
+Warning--string name "zasshi" is undefined
+--line 12 of file fields.bib
+Warning--entry type for "知らない種類" isn't style-file defined
+--line 16 of file fields.bib
+You're missing a field name---line 63 of file fields.bib
+ :   author = {山田 太郎}, 
+ :                         % 説明
+I'm skipping whatever remains of this entry
+Repeated entry---line 67 of file fields.bib
+ : @article{著者なし
+ :                  ,
+I'm skipping whatever remains of this entry
+Illegal end of database file---line 74 of file fields.bib
+ : }
+ :  
+I'm skipping whatever remains of this entry
+A bad cross reference---entry "無い参照先"
+refers to entry "nosuchkey", which doesn't exist
+Too many commas in name 1 of "山田, 鈴木, 佐藤, 田中" for entry 名前の区切り
+while executing---line 1345 of file jplain.bst
+Name 1 in "山田 太郎," has a comma at the end for entry 名前の終わり
+while executing---line 1345 of file jplain.bst
+Warning--to sort, need author, editor, or key in 著者なし
+Warning--to sort, need author or key in 
+Warning--empty author in 
+Warning--empty journal in 
+Warning--empty author and editor in 著者なし
+Too many commas in name 1 of "山田, 鈴木, 佐藤, 田中" for entry 名前の区切り
+while executing---line 1380 of file jplain.bst
+Too many commas in name 1 of "山田, 鈴木, 佐藤, 田中" for entry 名前の区切り
+while executing---line 1380 of file jplain.bst
+Warning--empty title in コメント
+Warning--empty journal in コメント
+Warning--empty year in コメント
+Warning--empty title in 閉じ忘れ
+Warning--empty journal in 閉じ忘れ
+Warning--empty year in 閉じ忘れ
+Warning--empty booktitle in 無い参照先
+Warning--empty year in 無い参照先
+Warning--empty journal in 囲み忘れ
+Name 1 in "山田 太郎," has a comma at the end for entry 名前の終わり
+while executing---line 1380 of file jplain.bst
+Name 1 in "山田 太郎," has a comma at the end for entry 名前の終わり
+while executing---line 1380 of file jplain.bst
+Warning--there's a number but no volume in 名前の終わり
+Warning--can't use both author and editor fields in 著者と編者
+(There were 10 error messages)
+Latexmk: Change directory back to 'C:/doc'
+Latexmk: applying rule 'latex'...
+Rule 'latex':  Reasons for rerun
+Changed files or newly in use/created:
+  out/bibtex-fields.aux
+
+------------
+Run number 3 of rule 'latex'
+------------
+------------
+Running 'uplatex  -shell-escape -synctex=1 -interaction=nonstopmode -file-line-error -recorder -output-directory="out"  "bibtex-fields.tex"'
+------------
+This is e-upTeX, Version 3.141592653-p4.1.2-u2.00-250202-2.6 (utf8.uptex) (TeX Live 2025) (preloaded format=uplatex)
+ \write18 enabled.
+entering extended mode
+(./bibtex-fields.tex
+pLaTeX2e <2023-02-14u04>+1, based on
+LaTeX2e <2024-11-01> patch level 2
+L3 programming layer <2025-04-29>
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jsarticle.cls
+Document Class: jsarticle 2025/04/27 jsclasses (okumura, texjporg)
+(c:/texlive/2025/texmf-dist/tex/platex/jsclasses/jslogo.sty))
+(c:/texlive/2025/texmf-dist/tex/latex/l3backend/l3backend-dvipdfmx.def)
+(out/bibtex-fields.aux) (out/bibtex-fields.bbl)
+[1] (out/bibtex-fields.aux) )
+Output written on out/bibtex-fields.dvi (1 page, 1000 bytes).
+SyncTeX written on out/bibtex-fields.synctex.gz.
+
+Transcript written on out/bibtex-fields.log.
+Latexmk: Moving 'out/bibtex-fields.dvi' to 'pdf/bibtex-fields.dvi'
+Latexmk: Moving 'out/bibtex-fields.synctex.gz' to 'pdf/bibtex-fields.synctex.gz'
+Latexmk: Getting log file 'out/bibtex-fields.log'
+Latexmk: Examining 'out/bibtex-fields.fls'
+Latexmk: Examining 'out/bibtex-fields.log'
+Latexmk: Found input bbl file 'out/bibtex-fields.bbl'
+Latexmk: Log file says output to 'out/bibtex-fields.dvi'
+Latexmk: Found bibliography file(s):
+  ./fields.bib
+Latexmk: Bst file not found in search path:
+  jplain.bst
+Latexmk: applying rule 'dvipdf'...
+Rule 'dvipdf':  Reasons for rerun
+Changed files or newly in use/created:
+  pdf/bibtex-fields.dvi
+Category 'changed_source_rules':
+  latex
+Category 'no_dest':
+  dvipdf
+
+------------
+Run number 1 of rule 'dvipdf'
+------------
+------------
+Running 'dvipdfmx  -o "pdf/bibtex-fields.pdf" "pdf/bibtex-fields.dvi"'
+------------
+Latexmk: Errors, in force_mode: so I tried finishing targets
+Collected error summary (may duplicate other messages):
+  bibtex out/bibtex-fields: Bibtex errors: See file 'out/bibtex-fields.blg'
+

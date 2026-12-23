@@ -1,0 +1,30 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "BibTeX",
+    "file": "bibtex-no-cite.tex",
+    "line": 4,
+    "title": "\\cite で引用した文献がありません",
+    "hint": "文献の一覧には、\\cite で引用したものだけが載ります。引用していないものも載せるときは \\nocite{*} を書いてください。",
+    "token": null,
+    "near": null,
+    "raw": "I found no \\citation commands---while reading file bibtex-no-cite.aux",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "BibTeX",
+    "file": "bibtex-no-cite.tex",
+    "line": 4,
+    "title": "\\bibliographystyle がありません",
+    "hint": "\\bibliography の前に、\\bibliographystyle{jplain} のように文献の形式を書いてください。",
+    "token": null,
+    "near": null,
+    "raw": "I found no \\bibstyle command---while reading file bibtex-no-cite.aux",
+    "untranslated": false
+  }
+]

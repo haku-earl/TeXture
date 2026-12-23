@@ -10,16 +10,31 @@ use super::{Message, Search, Severity};
 
 static DVIPDFMX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(x?dvipdfmx):(warning|fatal): (.*)$").unwrap());
-static BIBTEX_ERROR: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(.*)---line (\d+) of file (.+)$").unwrap());
-static RUNNING_BIBTEX: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^Running '\S*bibtex").unwrap());
+/// BibTeX が問題を見つけた場所。警告では「--line …」、.aux を読み終えたときは行が無い
+static BIBTEX_PLACE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(.*?)---?(?:line (\d+) of|while reading) file (.+)$").unwrap());
+/// BibTeX が始めに出す行（「This is upBibTeX, Version …」）
+static BIBTEX_START: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^This is \S*BibTeX\S*, ").unwrap());
 static MISSING_IMAGE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"Could not find file: (.+)$").unwrap());
 
 static DATABASE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^Database file #\d+: (.+)$").unwrap());
-static EMPTY_FIELD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^empty .+ in (\S+)$").unwrap());
+/// BibTeX のメッセージに書かれた文献のキー（「empty title in key」「… for entry key」など）。
+/// キーを書き忘れた文献では空になる
+static BIBTEX_ENTRY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?: in | for | for entry |--entry ")(\S*?)(?:" refers to .*|'s crossref of .*| to crossref .*)?$"#,
+    )
+    .unwrap()
+});
+static BIBTEX_FILE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:I couldn't open \w+ file|This database file appears more than once:) (.+)$")
+        .unwrap()
+});
+static BIBTEX_CITATION: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^Case mismatch error between cite keys (\S+) and ").unwrap());
 
 /// 失敗の理由が分からないときに見せる、出力の終わりの行数
 const TAIL_LINES: usize = 15;
@@ -38,15 +53,85 @@ fn message(severity: Severity, source: &str, text: &str, raw: String) -> Message
     }
 }
 
-/// メッセージと、読み込まれた .bib ファイル
-pub fn parse(output: &[String]) -> (Vec<Message>, Vec<String>) {
+/// `output[i]` から始まる BibTeX のメッセージと、その次の行の番号
+fn bibtex(output: &[String], i: usize) -> Option<(Message, usize)> {
+    let (severity, body) = match output[i].strip_prefix("Warning--") {
+        Some(text) => (Severity::Warning, text),
+        None => (Severity::Error, output[i].as_str()),
+    };
+    let next = output.get(i + 1).map_or("", String::as_str);
+    let mut end = i + 1;
+    let mut text = body.to_string();
+    let mut place = BIBTEX_PLACE.captures(body);
+    if let Some(c) = &place {
+        text = c[1].to_string();
+    } else if body.contains("--entry ") && next.starts_with("refers to entry ") {
+        text = format!("{body} {next}");
+        end += 1;
+    } else {
+        // 場所が次の行に書かれるもの。「while executing」はスタイル（.bst）の中の場所
+        place = BIBTEX_PLACE
+            .captures(next)
+            .filter(|c| c[1].is_empty() || &c[1] == "while executing");
+        if place.is_some() {
+            end += 1;
+        } else if severity == Severity::Error {
+            return None;
+        }
+    }
+    // 読んでいた行が「 : 」に続けて書かれる
+    while output.get(end).is_some_and(|l| l.starts_with(" : ")) {
+        end += 1;
+    }
+
+    let mut m = message(severity, "BibTeX", &text, output[i..end].join("\n"));
+    match place {
+        Some(c) if c[3].ends_with(".bib") => {
+            m.files.push(c[3].to_string());
+            m.line = c.get(2).and_then(|n| n.as_str().parse().ok());
+        }
+        // .aux や .bst は利用者が直すものではないので、もとの場所をソースから探す
+        _ => m.search = bibtex_search(&text),
+    }
+    Some((m, end))
+}
+
+fn bibtex_search(text: &str) -> Option<Search> {
+    let name = |re: &Regex| re.captures(text).map(|c| c[1].to_string());
+    match text {
+        "I found no \\citation commands"
+        | "I found no \\bibstyle command"
+        | "Illegal, another \\bibdata command" => Some(Search::Command("\\bibliography{")),
+        "I found no \\bibdata command" | "Illegal, another \\bibstyle command" => {
+            Some(Search::Command("\\bibliographystyle{"))
+        }
+        _ => name(&BIBTEX_FILE)
+            .map(Search::File)
+            .or_else(|| name(&BIBTEX_CITATION).map(Search::Citation))
+            .or_else(|| name(&BIBTEX_ENTRY).map(Search::Entry)),
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Parsed {
+    pub messages: Vec<Message>,
+    /// 読み込まれた .bib ファイル
+    pub databases: Vec<String>,
+    /// BibTeX が動いたか
+    pub ran_bibtex: bool,
+}
+
+/// latexmk の出力か、BibTeX の `.blg`（出力と同じ形）を読む
+pub fn parse(output: &[String]) -> Parsed {
     let mut found: Vec<Message> = Vec::new();
     let mut databases: Vec<String> = Vec::new();
+    let mut ran_bibtex = false;
     let mut i = 0;
     while i < output.len() {
         let line = output[i].as_str();
         i += 1;
-        if RUNNING_BIBTEX.is_match(line) {
+        if BIBTEX_START.is_match(line) {
+            ran_bibtex = true;
             found.retain(|m| m.source != "BibTeX");
         } else if let Some(c) = DATABASE.captures(line) {
             if !databases.iter().any(|d| *d == c[1]) {
@@ -67,23 +152,8 @@ pub fn parse(output: &[String]) -> (Vec<Message>, Vec<String>) {
                 .captures(&m.text)
                 .map(|c| Search::File(c[1].to_string()));
             found.push(m);
-        } else if let Some(c) = BIBTEX_ERROR.captures(line) {
-            // 長い説明では「---line」が次の行に回る
-            let previous = i.checked_sub(2).map_or("", |p| output[p].as_str());
-            let mut m = if c[1].is_empty() {
-                let raw = format!("{previous}\n{line}");
-                message(Severity::Error, "BibTeX", previous, raw)
-            } else {
-                message(Severity::Error, "BibTeX", &c[1], line.to_string())
-            };
-            m.files.push(c[3].to_string());
-            m.line = c[2].parse().ok();
-            found.push(m);
-        } else if let Some(text) = line.strip_prefix("Warning--") {
-            let mut m = message(Severity::Warning, "BibTeX", text, line.to_string());
-            m.search = EMPTY_FIELD
-                .captures(text)
-                .map(|c| Search::Entry(c[1].to_string()));
+        } else if let Some((m, end)) = bibtex(output, i - 1) {
+            i = end;
             found.push(m);
         } else if line == "Bib file(s) not found in search path:" {
             // latex を動かすたびに出るので、同じものは 1 つにする
@@ -103,7 +173,11 @@ pub fn parse(output: &[String]) -> (Vec<Message>, Vec<String>) {
             found.push(message(Severity::Error, "latexmk", &text, line.to_string()));
         }
     }
-    (found, databases)
+    Parsed {
+        messages: found,
+        databases,
+        ran_bibtex,
+    }
 }
 
 /// 失敗したのに理由が見つからないときのエラー。原文は latexmk のまとめ（無ければ出力の終わり）

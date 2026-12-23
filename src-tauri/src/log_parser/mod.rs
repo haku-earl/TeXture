@@ -7,6 +7,9 @@
 //!
 //! TeX のエラーと警告を出力ではなく `.log` から読むのは、最後の実行の分だけが残るため
 //! （出力には、1 回目の実行での「未定義の参照」など、もう解決したものも含まれる）。
+//!
+//! latexmk は、変わっていないものについては BibTeX や dvipdfmx を動かさない。そのときも問題は
+//! 残っているので、BibTeX は `.blg` から読み、ログを残さないものは前のビルドから引き継ぐ。
 
 mod dictionary;
 mod locate;
@@ -82,18 +85,57 @@ pub struct Message {
     pub search: Option<Search>,
 }
 
-/// ビルドの結果を調べる。`log` は `.log` の中身（無ければ空）、`output` は latexmk の出力の行、
-/// `failed` はビルドが失敗で終わったか
-pub fn analyze(cwd: &Path, log: &[u8], output: &[String], failed: bool) -> Vec<Problem> {
-    let parsed = tex_log::parse(log);
+/// ビルドが残したもの
+#[derive(Debug, Default)]
+pub struct Build<'a> {
+    /// TeX の `.log` の中身（無ければ空）
+    pub log: &'a [u8],
+    /// BibTeX の `.blg` の中身（無ければ空）
+    pub blg: &'a [u8],
+    /// latexmk の出力の行
+    pub output: &'a [String],
+    /// 失敗で終わったか
+    pub failed: bool,
+    /// このビルドで `.log` と PDF が更新されたか
+    pub log_updated: bool,
+    pub pdf_updated: bool,
+}
+
+/// ビルドの結果を調べる。`cwd` はビルドしたフォルダ。`kept` は同じ文書の前のビルドから引き継いだメッセージで、次のビルドの分に置き換わる
+pub fn analyze(cwd: &Path, build: &Build, kept: &mut Vec<Message>) -> Vec<Problem> {
+    let parsed = tex_log::parse(build.log);
     let mut messages = parsed.messages;
     let mut inputs = parsed.inputs;
-    let (output_messages, databases) = output::parse(output);
-    messages.extend(output_messages);
-    inputs.extend(databases);
+    let mut tools = output::parse(build.output);
+
+    let from_latexmk = |m: &Message| m.source == "latexmk";
+    let from_dvipdfmx = |m: &Message| m.source.ends_with("dvipdfmx");
+    let previous = std::mem::take(kept);
+    if !build.log_updated && !tools.messages.iter().any(from_latexmk) {
+        let kept = previous.iter().filter(|m| from_latexmk(m)).cloned();
+        tools.messages.extend(kept);
+    }
+    if !build.pdf_updated && !tools.messages.iter().any(from_dvipdfmx) {
+        let kept = previous.into_iter().filter(from_dvipdfmx);
+        tools.messages.extend(kept);
+    }
+    *kept = tools.messages.clone();
+
+    // .bib が見つからないときは BibTeX が動かないので、残っている .blg は古い
+    if !tools.ran_bibtex && !tools.messages.iter().any(from_latexmk) && uses_bibtex(build.log) {
+        let lines: Vec<String> = String::from_utf8_lossy(build.blg)
+            .lines()
+            .map(str::to_string)
+            .collect();
+        let bibtex = output::parse(&lines);
+        tools.messages.extend(bibtex.messages);
+        tools.databases = bibtex.databases;
+    }
+    messages.extend(tools.messages);
+    inputs.extend(tools.databases);
     // TeX や dvipdfmx のエラーが 1 つも無いのに失敗したら、latexmk の出力の終わりを見せる
-    if failed && !messages.iter().any(|m| m.severity == Severity::Error) {
-        messages.push(output::unknown_failure(output));
+    if build.failed && !messages.iter().any(|m| m.severity == Severity::Error) {
+        messages.push(output::unknown_failure(build.output));
     }
 
     let mut problems: Vec<Problem> = Vec::new();
@@ -108,4 +150,14 @@ pub fn analyze(cwd: &Path, log: &[u8], output: &[String], failed: bool) -> Vec<P
     }
     problems.sort_by_key(|p| p.severity);
     problems
+}
+
+/// 文献の一覧（.bbl）を読もうとしたか。名前は折り返しで分かれていることがある
+fn uses_bibtex(log: &[u8]) -> bool {
+    let log: Vec<u8> = log
+        .iter()
+        .copied()
+        .filter(|b| !b"\r\n".contains(b))
+        .collect();
+    log.windows(4).any(|w| w == b".bbl")
 }

@@ -5,6 +5,25 @@ use std::path::{Path, PathBuf};
 
 use super::*;
 
+/// 最初のビルドとして調べる
+fn analyze(cwd: &Path, log: &[u8], output: &[String], failed: bool) -> Vec<Problem> {
+    let build = Build {
+        log,
+        output,
+        failed,
+        ..Build::default()
+    };
+    super::analyze(cwd, &build, &mut Vec::new())
+}
+
+fn lines(text: &str) -> Vec<String> {
+    text.lines().map(str::to_string).collect()
+}
+
+fn titles(problems: &[Problem]) -> Vec<&str> {
+    problems.iter().map(|p| p.title.as_str()).collect()
+}
+
 /// エラーを含まない文書のログ
 const NORMAL: &str = "normal";
 
@@ -211,7 +230,7 @@ fn 理由の分からない失敗は_latexmk_の出力を見せる() {
 fn bibtex_は最後の実行の分だけ() {
     let run = |message: &str| {
         vec![
-            "Running 'pbibtex  \"main.aux\"'".to_string(),
+            "This is upBibTeX, Version 0.99d-j0.36-u2.00 (utf8.euc) (TeX Live 2025)".to_string(),
             "Database file #1: refs.bib".to_string(),
             message.to_string(),
         ]
@@ -224,6 +243,184 @@ fn bibtex_は最後の実行の分だけ() {
     let problems = analyze(Path::new("."), b"", &output, false);
     let titles: Vec<_> = problems.iter().map(|p| p.title.as_str()).collect();
     assert_eq!(titles, ["文献「a」に title がありません"]);
+}
+
+/// latexmk が BibTeX を動かさなかったビルドでは、残っている .blg を読む
+#[test]
+fn 動かなかった_bibtex_の問題は_blg_から読む() {
+    let blg =
+        b"This is upBibTeX, Version 0.99d\nDatabase file #1: refs.bib\nWarning--empty title in a\n";
+    let run = |log: &[u8], output: &str| {
+        let build = Build {
+            log,
+            blg,
+            output: &lines(output),
+            ..Build::default()
+        };
+        let problems = super::analyze(Path::new("."), &build, &mut Vec::new());
+        titles(&problems).join("、")
+    };
+    let log = b"(./main.tex (out/main.bb\nl))\n";
+    assert_eq!(run(log, ""), "文献「a」に title がありません");
+    // 動いたビルドでは、出力のほうを使う
+    let ran = "This is upBibTeX, Version 0.99d\nWarning--empty year in b";
+    assert_eq!(run(log, ran), "文献「b」に year がありません");
+    // 文献を使わなくなったか、.bib が見つからなければ、.blg は古い
+    assert_eq!(run(b"(./main.tex)\n", ""), "");
+    let missing = "Bib file(s) not found in search path:\n  refs.bib";
+    assert_eq!(
+        run(log, missing),
+        "文献ファイル「refs.bib」が見つかりません"
+    );
+}
+
+/// ログを残さない道具の問題は、その道具が動かなかった間、前のビルドから引き継ぐ
+#[test]
+fn 動かなかった道具の問題を引き継ぐ() {
+    let mut kept = Vec::new();
+    let mut run = |output: &str, log_updated: bool, pdf_updated: bool| {
+        let build = Build {
+            output: &lines(output),
+            log_updated,
+            pdf_updated,
+            ..Build::default()
+        };
+        super::analyze(Path::new("."), &build, &mut kept).len()
+    };
+    let both = "Bib file(s) not found in search path:\n  a.bib\ndvipdfmx:warning: Something";
+    assert_eq!(run(both, true, true), 2);
+    assert_eq!(run("Latexmk: All targets are up-to-date", false, false), 2);
+    assert_eq!(run("Latexmk: All targets are up-to-date", false, false), 2);
+    // 動いて何も言わなければ、直っている
+    assert_eq!(run("", true, false), 1);
+    assert_eq!(run("", true, true), 0);
+    assert_eq!(run("", false, false), 0);
+}
+
+/// BibTeX の出力だけを調べる。`main.tex` は `source`
+fn analyze_bibtex(source: &str, output: &str) -> Vec<(String, Option<u32>)> {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("main.tex"), source).unwrap();
+    let output: Vec<String> = output.lines().map(str::to_string).collect();
+    analyze(dir.path(), b"(./main.tex)\n", &output, false)
+        .into_iter()
+        .map(|p| {
+            assert!(!p.untranslated, "{}", p.title);
+            (p.title, p.line)
+        })
+        .collect()
+}
+
+/// .aux を読むときのエラーは、もとになった本文の行を示す
+#[test]
+fn bibtex_の_aux_のエラー() {
+    let source = "\\cite{Yamada}\n\\cite{yamada}\n\\bibliographystyle{nosuch}\n\\bibliography{a,refs,refs}\n\\bibliography{b}\n";
+    let output = r"Case mismatch error between cite keys yamada and Yamada
+---line 3 of file main.aux
+ : \citation{yamada
+ :                 }
+I'm skipping whatever remains of this command
+I couldn't open style file nosuch.bst
+---line 4 of file main.aux
+ : \bibstyle{nosuch
+ :                 }
+I'm skipping whatever remains of this command
+This database file appears more than once: refs.bib
+---line 5 of file main.aux
+ : \bibdata{a,refs,refs
+ :                     }
+I'm skipping whatever remains of this command
+Illegal, another \bibdata command---line 6 of file main.aux
+ : \bibdata
+ :         {b}
+I'm skipping whatever remains of this command
+I found no style file---while reading file main.aux";
+    let expected = [
+        (
+            "引用のキー「yamada」と「Yamada」が混ざっています（大文字と小文字の違い）",
+            2,
+        ),
+        ("ファイル「nosuch.bst」が見つかりません", 3),
+        ("文献ファイル「refs.bib」が 2 回以上指定されています", 4),
+        (
+            "\\bibliography か \\bibliographystyle が 2 回以上書かれています",
+            5,
+        ),
+    ]
+    .map(|(title, line)| (title.to_string(), Some(line)));
+    assert_eq!(analyze_bibtex(source, output), expected);
+}
+
+/// 見本の文書に無いメッセージも日本語になる
+#[test]
+fn bibtex_のそのほかのメッセージ() {
+    for (message, title) in [
+        (
+            "I was expecting a `{' or a `('---line 1 of file a.bib",
+            "{ が必要です",
+        ),
+        (
+            "I was expecting an \"=\"---line 1 of file a.bib",
+            "= が必要です",
+        ),
+        (
+            "You're missing an entry type---line 1 of file a.bib",
+            "文献の種類が",
+        ),
+        (
+            "You're missing a field part---line 1 of file a.bib",
+            "項目の値が",
+        ),
+        (
+            "You're missing a string name---line 1 of file a.bib",
+            "@string の名前",
+        ),
+        (
+            "\"\"\" immediately follows a field name---line 1 of file a.bib",
+            "使えない文字「\"」",
+        ),
+        ("Unbalanced braces---line 1 of file a.bib", "{ と } の数"),
+        (
+            "Missing \"}\" in string command---line 1 of file a.bib",
+            "@string が閉じられて",
+        ),
+        (
+            "White space in argument---line 2 of file main.aux",
+            "空白が入っています",
+        ),
+        (
+            "I found no \\bibdata command---while reading file main.aux",
+            "\\bibliography がありません",
+        ),
+        (
+            "Warning--string name \"foo\" is used in its own definition\n--line 1 of file a.bib",
+            "「foo」自身が使われて",
+        ),
+        (
+            "Warning--you've nested cross references--entry \"a\"\nrefers to entry \"p\", which also refers to something",
+            "crossref の先「p」にも",
+        ),
+        (
+            "Warning--need editor, key, or booktitle for a to crossref p",
+            "「p」を示す情報",
+        ),
+        (
+            "Warning--empty volume in a's crossref of p",
+            "先「p」に volume がありません",
+        ),
+        (
+            "Warning--all relevant fields are empty in a",
+            "「a」の中身がありません",
+        ),
+        (
+            "Warning--there's a month but no year in a",
+            "month がありますが、year が",
+        ),
+    ] {
+        let problems = analyze_bibtex("", message);
+        assert_eq!(problems.len(), 1, "{message}: {problems:?}");
+        assert!(problems[0].0.contains(title), "{message}: {problems:?}");
+    }
 }
 
 #[test]
