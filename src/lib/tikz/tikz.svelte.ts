@@ -1,5 +1,7 @@
 // TikZ パネルの状態（SPEC.md §4.7）。カーソルのある図をコンパイルし、クリックした座標を挿入する。
 
+import { isolateHistory } from '@codemirror/commands'
+import { indentUnit } from '@codemirror/language'
 import type { Text } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import type { BuildController } from '../build/build.svelte'
@@ -13,10 +15,12 @@ import {
   type Picture,
   pictureAt,
 } from '../editor/tikzDetect'
+import { insertCommand } from '../editor/tikzInsert'
 import * as ipc from '../ipc'
 import type { Doc, Workspace } from '../workspace.svelte'
 import {
   type Affine,
+  apply,
   type Box,
   displayArea,
   formatCoordinate,
@@ -31,6 +35,7 @@ import {
   withArea,
 } from './geometry'
 import { fitScale, formatRatio, formatScale, type Measured, readScale, type ScaleOption } from './scale'
+import { drawCommand, type Outline, outlineOf, type ShapeKind, shapePath, type ShapeSettings } from './shapes'
 import { bodyDefinitions, buildPreamble, instrument } from './source'
 
 /** 編集が止まってからコンパイルするまでの時間 [ms] */
@@ -54,6 +59,8 @@ export interface Drawing {
   /** 表示範囲を広げた SVG の URL */
   url: string
   area: Box
+  /** TikZ の原点の、SVG での位置。描き直しても、ここが動かないように表示する */
+  origin: Point
   /** TeX の位置 → SVG。対応が分からなければ null */
   tex: Affine | null
   frames: Record<number, ipc.TikzFrame>
@@ -96,7 +103,7 @@ interface Place {
   frame: ipc.TikzFrame
 }
 
-interface Settings {
+interface Settings extends ShapeSettings {
   /** グリッドの間隔 [cm]。0 なら出さない */
   grid: number
   /** 座標の刻み [cm] */
@@ -107,9 +114,21 @@ interface Settings {
   width: number
   /** 目標の幅を超えた図を、自動で縮める */
   auto: boolean
+  /** 描いた図形に付ける、\draw[...] の中身 */
+  options: string
 }
 
-const DEFAULT_SETTINGS: Settings = { grid: 1, snap: 0.5, unit: 'mm', width: 12, auto: false }
+const DEFAULT_SETTINGS: Settings = {
+  grid: 1,
+  snap: 0.5,
+  unit: 'mm',
+  width: 12,
+  auto: false,
+  shape: 'line',
+  rectangle: 'corners',
+  circle: 'center',
+  options: '',
+}
 
 function loadSettings(): Settings {
   try {
@@ -128,8 +147,10 @@ export class TikzController {
   failure = $state<string | null>(null)
   /** カーソルが図の中にあるか */
   inside = $state(false)
-  /** カーソルのある場所の座標系。null ならクリックしても挿入できず、`blocked` がその理由 */
+  /** カーソルのある場所の座標系。null なら座標も図形も入れられず、`blocked` がその理由 */
   place = $state.raw<Place | null>(null)
+  /** 座標を入れられるか。命令そのものに shift などがあれば、次の行に足す図形だけを描ける */
+  pickable = $state(false)
   blocked = $state<string | null>(null)
   /** カーソルのある座標の、SVG での位置 */
   marker = $state.raw<Point | null>(null)
@@ -243,6 +264,7 @@ export class TikzController {
 
   #updateCursor(found: Found | null) {
     this.place = null
+    this.pickable = false
     this.marker = null
     this.blocked = null
     const drawing = this.drawing
@@ -260,8 +282,8 @@ export class TikzController {
     const id = frameAt(picture, head)
     if (id === null) {
       this.blocked = picture.axes.some((a) => a.from <= head && head <= a.to)
-        ? 'axis の中では座標を入力できません'
-        : null
+        ? 'axis の中では座標や図形を入力できません'
+        : 'カーソルを図の中身（\\begin{tikzpicture} の次の行など）に置いてください'
       return
     }
     if (!drawing.tex) {
@@ -270,11 +292,12 @@ export class TikzController {
     }
     const frame = drawing.frames[id]
     if (!frame || drawing.scopes !== picture.scopes.length) return
+    this.place = { view: userToView(drawing.tex, frame), frame }
     if (hasOwnTransform(masked, picture, head)) {
-      this.blocked = 'この命令には shift や rotate などがあるので、座標を入力できません'
+      this.blocked = 'この命令には shift や rotate などがあるので、座標を入力できません（ドラッグで図形は描けます）'
       return
     }
-    this.place = { view: userToView(drawing.tex, frame), frame }
+    this.pickable = true
     const line = found.doc.current.doc.lineAt(head)
     const coordinate = coordinateAt(masked.slice(line.from, line.to), head - line.from)
     if (coordinate) this.marker = locate(drawing.tex, frame, coordinate)
@@ -361,13 +384,16 @@ export class TikzController {
     if (outcome && view && found) {
       const area = displayArea(view)
       const { geometry } = outcome
+      const tex = geometry && texToView(view, geometry)
+      const base = geometry?.frames[0]
       const scale = this.#scaleOf(found)
       const width = geometry ? (geometry.ne[0] - geometry.sw[0]) / PT_PER_CM : 0
       this.drawing = {
         // <img> で表示すれば、図に埋め込まれたスクリプトが動くことは無い
         url: URL.createObjectURL(new Blob([withArea(outcome.svg, area)], { type: 'image/svg+xml' })),
         area,
-        tex: outcome.geometry && texToView(view, outcome.geometry),
+        origin: tex && base ? apply(tex, base.o) : [view.x, view.y + view.height],
+        tex,
         frames: outcome.geometry?.frames ?? {},
         scopes: found.picture.scopes.length,
         owner: found.owner,
@@ -504,17 +530,17 @@ export class TikzController {
   }
 
   /** SVG の位置に最も近い刻みの座標と、その位置 */
-  nearest(point: Point): { user: Point; text: string } | null {
+  nearest(point: Point): { user: Point; text: string; steps: Point } | null {
     const steps = this.steps(this.settings.snap)
     const user = steps && this.place && snap(this.place.view, point, steps)
-    return user && { user, text: formatCoordinate(user, steps) }
+    return user && { user, text: formatCoordinate(user, steps), steps }
   }
 
   /** クリックした位置の座標をカーソルの位置に入れる。座標の中にカーソルがあれば、その座標を置き換える */
   insert(point: Point) {
     const view = this.#ws.active?.view
     const picked = this.nearest(point)
-    if (!view || !picked) return
+    if (!view || !picked || !this.pickable) return
     const { main } = view.state.selection
     const line = view.state.doc.lineAt(main.head)
     const around = main.empty ? parenthesesAround(line.text, main.head - line.from) : null
@@ -525,6 +551,43 @@ export class TikzController {
       selection: { anchor: from + picked.text.length },
       effects: EditorView.scrollIntoView(from),
       userEvent: 'input.tikz',
+    })
+    view.focus()
+  }
+
+  // ---- 図形 ----
+
+  /** `start`（TikZ の座標）から `end`（SVG の位置）までドラッグしたときの図形 */
+  shape(kind: ShapeKind, start: Point, end: Point): { outline: Outline; path: string } | null {
+    const to = this.nearest(end)
+    const tex = this.drawing?.tex
+    if (!to || !tex || !this.place) return null
+    const outline = outlineOf(kind, this.settings, start, to.user)
+    const { a, b } = this.place.view
+    return outline && { outline, path: shapePath(outline, to.steps, Math.hypot(a, b) / tex.a / PT_PER_CM) }
+  }
+
+  /** カーソルのある命令の次の行に、図形の命令を足す */
+  draw(path: string) {
+    const doc = this.#ws.active
+    const found = doc && this.#locate(doc)
+    const view = doc?.view
+    const frame = found ? frameAt(found.picture, found.head) : null
+    if (!found || !view || frame === null) return
+    const { text, masked, picture, head } = found
+    const command = drawCommand(path, this.settings.options)
+    const edit = insertCommand(text, masked, picture, frame, head, command, view.state.facet(indentUnit))
+    if (!edit) {
+      this.blocked = '「;」で終わっていない命令があるので、図形を書き足せません'
+      return
+    }
+    view.dispatch({
+      changes: { from: edit.from, to: edit.to, insert: edit.text },
+      selection: { anchor: edit.cursor },
+      scrollIntoView: true,
+      userEvent: 'input.tikz',
+      // 続けて描いても、1 つずつ取り消せるようにする
+      annotations: isolateHistory.of('full'),
     })
     view.focus()
   }

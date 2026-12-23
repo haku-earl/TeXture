@@ -4,8 +4,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { Problem } from '../ipc'
-  import { apply, gridLines, type Point } from './geometry'
+  import { apply, type Box, gridLines, type Point } from './geometry'
   import { formatScale, stepScale } from './scale'
+  import type { ShapeKind } from './shapes'
   import { STEPS, type TikzController } from './tikz.svelte'
 
   let { tikz, onopen }: { tikz: TikzController; onopen: (problem: Problem) => void } = $props()
@@ -18,26 +19,72 @@
   /** 画面の大きさ [px] */
   let width = $state(0)
   let height = $state(0)
-  /** 「全体を表示」からの倍率 */
-  let zoom = $state(1)
-  let hover = $state.raw<Point | null>(null)
+  /** 表示の位置。SVG の 1 単位が何 px かと、TikZ の原点の画面での位置 */
+  interface Camera {
+    scale: number
+    x: number
+    y: number
+  }
+  /** 利用者が動かした表示。null なら図の全体を表示する */
+  let moved = $state.raw<Camera | null>(null)
+  /** マウスの、画面での位置 */
+  let mouse = $state.raw<Point | null>(null)
+
+  /** これより動かさなければ、クリックとみなす [px] */
+  const DRAG_DISTANCE = 4
+  /** ボタンを押している間の操作。`start` は TikZ の座標 */
+  type Drag =
+    | { kind: 'pan'; last: Point }
+    | { kind: 'shape'; shape: ShapeKind; pressed: Point; start: Point | null; active: boolean }
+  let drag = $state.raw<Drag | null>(null)
 
   const drawing = $derived(tikz.drawing)
-  /** SVG の 1 単位が何 px か */
-  const scale = $derived.by(() => {
-    if (!drawing || width === 0 || height === 0) return 1
-    const fit = Math.min((width - 16) / drawing.area.width, (height - 16) / drawing.area.height)
-    // 小さい図を、ぼんやりするほど大きくはしない
-    return Math.min(Math.max(fit, 0.1), 4) * zoom
+  const owner = $derived(drawing?.owner)
+  // 別の図に移ったら、全体の表示に戻す
+  $effect(() => {
+    void owner
+    moved = null
+    drag = null
   })
+
+  const camera = $derived.by((): Camera => {
+    if (moved) return moved
+    if (!drawing || width === 0 || height === 0) return { scale: 1, x: 0, y: 0 }
+    const { area, origin } = drawing
+    const fit = Math.min((width - 16) / area.width, (height - 16) / area.height)
+    // 小さい図を、ぼんやりするほど大きくはしない
+    const scale = Math.min(Math.max(fit, 0.1), 4)
+    return {
+      scale,
+      x: width / 2 - (area.x + area.width / 2 - origin[0]) * scale,
+      y: height / 2 - (area.y + area.height / 2 - origin[1]) * scale,
+    }
+  })
+  const scale = $derived(camera.scale)
+  /** 画面に見えている、SVG の範囲 */
+  const visible = $derived.by((): Box => {
+    const [x, y] = drawing?.origin ?? [0, 0]
+    return { x: x - camera.x / scale, y: y - camera.y / scale, width: width / scale, height: height / scale }
+  })
+  const toView = ([x, y]: Point): Point => [visible.x + x / scale, visible.y + y / scale]
+  const hover = $derived(mouse && toView(mouse))
 
   const lines = $derived.by(() => {
     const steps = tikz.settings.grid > 0 ? tikz.steps(tikz.settings.grid) : null
     const major = tikz.steps(1)
-    return drawing && tikz.place && steps && major ? gridLines(tikz.place.view, drawing.area, steps, major) : []
+    return drawing && tikz.place && steps && major ? gridLines(tikz.place.view, visible, steps, major) : []
   })
   const picked = $derived(hover && tikz.nearest(hover))
   const pickedAt = $derived(picked && tikz.place && apply(tikz.place.view, picked.user))
+  /** 描いている途中の図形 */
+  const shape = $derived(
+    drag?.kind === 'shape' && drag.active && drag.start && hover ? tikz.shape(drag.shape, drag.start, hover) : null,
+  )
+  const outline = $derived(shape?.outline)
+  const matrix = $derived.by(() => {
+    const m = tikz.place?.view
+    return m && `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`
+  })
 
   /** 座標の 1 目盛りが選んだ長さと違うとき（scale など）の説明 */
   const stepNote = $derived.by(() => {
@@ -69,23 +116,75 @@
     tikz.handleFitSettings()
   }
 
-  function position(e: MouseEvent): Point | null {
-    if (!drawing) return null
+  function position(e: MouseEvent): Point {
     const box = (e.currentTarget as Element).getBoundingClientRect()
-    return [drawing.area.x + (e.clientX - box.left) / scale, drawing.area.y + (e.clientY - box.top) / scale]
+    return [e.clientX - box.left, e.clientY - box.top]
   }
 
-  function click(e: MouseEvent) {
-    const point = position(e)
-    if (point) tikz.insert(point)
+  function pointerDown(e: PointerEvent) {
+    if (!drawing || drag) return
+    const at = position(e)
+    mouse = at
+    if (e.button === 1) drag = { kind: 'pan', last: at }
+    else if (e.button === 0 && tikz.place) {
+      const kind = e.ctrlKey ? 'circle' : e.shiftKey ? 'rectangle' : tikz.settings.shape
+      drag = { kind: 'shape', shape: kind, pressed: at, start: tikz.nearest(toView(at))?.user ?? null, active: false }
+    } else return
+    ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
   }
 
-  const changeZoom = (factor: number) => (zoom = Math.min(Math.max(zoom * factor, 0.25), 16))
+  function pointerMove(e: PointerEvent) {
+    const at = position(e)
+    mouse = at
+    if (drag?.kind === 'pan') {
+      moved = { ...camera, x: camera.x + at[0] - drag.last[0], y: camera.y + at[1] - drag.last[1] }
+      drag = { kind: 'pan', last: at }
+    } else if (drag && !drag.active && Math.hypot(at[0] - drag.pressed[0], at[1] - drag.pressed[1]) >= DRAG_DISTANCE) {
+      drag = { ...drag, active: true }
+    }
+  }
+
+  function pointerUp(e: PointerEvent) {
+    if (!drag || e.button !== (drag.kind === 'pan' ? 1 : 0)) return
+    mouse = position(e)
+    const current = drag
+    const drawn = shape
+    drag = null
+    if (current.kind === 'pan') return
+    if (!current.active) tikz.insert(toView(current.pressed))
+    else if (drawn) tikz.draw(drawn.path)
+  }
+
+  /** Esc で、描いている途中の図形を取り消す */
+  function keyDown(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || drag?.kind !== 'shape') return
+    e.preventDefault()
+    e.stopPropagation()
+    drag = null
+  }
+
+  /** `center`（画面の位置）を動かさずに拡大する */
+  function changeZoom(factor: number, center: Point = [width / 2, height / 2]) {
+    if (!drawing) return
+    const next = Math.min(Math.max(scale * factor, 0.05), 64)
+    const ratio = next / scale
+    moved = {
+      scale: next,
+      x: center[0] + (camera.x - center[0]) * ratio,
+      y: center[1] + (camera.y - center[1]) * ratio,
+    }
+  }
 
   function wheel(e: WheelEvent) {
-    if (!e.ctrlKey) return
+    if (!drawing) return
     e.preventDefault()
-    changeZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15)
+    if (e.ctrlKey) {
+      changeZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, position(e))
+      return
+    }
+    // Shift を押したときに横の量になるかどうかは、環境によって違う
+    const [dx, dy] = e.shiftKey && e.deltaX === 0 ? [e.deltaY, 0] : [e.deltaX, e.deltaY]
+    moved = { ...camera, x: camera.x - dx, y: camera.y - dy }
   }
 
   /** Ctrl+ホイールでページ全体が拡大されないよう、passive でないリスナーにする */
@@ -94,6 +193,8 @@
     return () => node.removeEventListener('wheel', wheel)
   }
 </script>
+
+<svelte:window onkeydowncapture={keyDown} />
 
 <div class="tikz-pane">
   <div class="bar">
@@ -111,11 +212,11 @@
       </select>
     </label>
     <button type="button" title="縮小 (Ctrl+ホイール)" aria-label="縮小" onclick={() => changeZoom(1 / 1.25)}>−</button>
-    <button type="button" title="全体を表示" onclick={() => (zoom = 1)}>全体</button>
+    <button type="button" title="全体を表示" onclick={() => (moved = null)}>全体</button>
     <button type="button" title="拡大 (Ctrl+ホイール)" aria-label="拡大" onclick={() => changeZoom(1.25)}>＋</button>
     <span class="info">
       {#if tikz.busy}<span class="spinner" aria-hidden="true"></span>更新中…{/if}
-      {#if picked}<span class="coordinate">{picked.text}</span>{stepNote}{/if}
+      {#if picked && !shape}<span class="coordinate">{picked.text}</span>{stepNote}{/if}
     </span>
   </div>
   <div class="bar">
@@ -150,39 +251,116 @@
       </label>
     </span>
   </div>
+  <div class="bar">
+    <span title="プレビューの上をドラッグすると描けます">図形</span>
+    {#snippet tool(kind: ShapeKind, label: string, hint: string)}
+      <button
+        type="button"
+        title={hint}
+        aria-pressed={tikz.settings.shape === kind}
+        onclick={() => {
+          tikz.settings.shape = kind
+          tikz.saveSettings()
+        }}>{label}</button
+      >
+    {/snippet}
+    {@render tool('line', '直線', 'ドラッグで直線を描く')}
+    {@render tool('rectangle', '長方形', 'ドラッグで長方形を描く（いつでも Shift+ドラッグで描けます）')}
+    <select
+      aria-label="長方形の描き方"
+      title="長方形の描き方"
+      bind:value={tikz.settings.rectangle}
+      onchange={() => tikz.saveSettings()}
+    >
+      <option value="corners">対角</option>
+      <option value="center">中心から</option>
+    </select>
+    {@render tool('circle', '円', 'ドラッグで円を描く（いつでも Ctrl+ドラッグで描けます）')}
+    <select aria-label="円の描き方" title="円の描き方" bind:value={tikz.settings.circle} onchange={() => tikz.saveSettings()}>
+      <option value="center">中心から</option>
+      <option value="diameter">直径</option>
+      <option value="inscribed">内接（楕円）</option>
+    </select>
+    <input
+      class="options"
+      aria-label="線のオプション"
+      title="描いた図形に \draw[…] として付けるオプション（例: thick、外形線）"
+      placeholder="線のオプション"
+      spellcheck="false"
+      bind:value={tikz.settings.options}
+      oninput={() => tikz.saveSettings()}
+    />
+  </div>
   {#if tikz.scaleNote}<p class="hint blocked">{tikz.scaleNote}</p>{/if}
   {#if drawing}
     <p class={['hint', { blocked: tikz.blocked }]}>
-      {tikz.blocked ?? (tikz.place ? 'クリックすると、カーソルの位置に座標が入ります' : ' ')}
+      {tikz.blocked ?? (tikz.place ? 'クリックで座標、ドラッグで図形を入力（中ボタンのドラッグかホイールで表示を移動）' : ' ')}
     </p>
   {/if}
-  <div class="body" bind:clientWidth={width} bind:clientHeight={height} {@attach zoomable}>
+  <!-- 座標はエディタでも書けるので、キーボードでの操作は用意しない -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class={[
+      'body',
+      {
+        paper: drawing,
+        stale: tikz.problems.length > 0 || tikz.failure,
+        pickable: tikz.place,
+        panning: drag?.kind === 'pan',
+      },
+    ]}
+    bind:clientWidth={width}
+    bind:clientHeight={height}
+    {@attach zoomable}
+    onmousedown={(e) => e.preventDefault()}
+    onpointerdown={pointerDown}
+    onpointermove={pointerMove}
+    onpointerup={pointerUp}
+    onpointercancel={() => (drag = null)}
+    onpointerleave={() => (mouse = null)}
+  >
     {#if drawing}
-      <!-- 座標はエディタでも書けるので、キーボードでの操作は用意しない -->
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div
-        class={['paper', { stale: tikz.problems.length > 0 || tikz.failure, pickable: tikz.place }]}
+      <img
+        src={drawing.url}
+        alt="TikZ の図"
+        draggable="false"
+        style:left="{(drawing.area.x - visible.x) * scale}px"
+        style:top="{(drawing.area.y - visible.y) * scale}px"
         style:width="{drawing.area.width * scale}px"
         style:height="{drawing.area.height * scale}px"
-        onmousemove={(e) => (hover = position(e))}
-        onmouseleave={() => (hover = null)}
-        onmousedown={(e) => e.preventDefault()}
-        onclick={click}
-      >
-        <img src={drawing.url} alt="TikZ の図" draggable="false" />
-        <svg viewBox="{drawing.area.x} {drawing.area.y} {drawing.area.width} {drawing.area.height}" aria-hidden="true">
-          {#each lines as l, i (i)}
-            <line class={l.kind} x1={l.from[0]} y1={l.from[1]} x2={l.to[0]} y2={l.to[1]} />
-          {/each}
-          {#if tikz.marker}
-            <circle class="marker" cx={tikz.marker[0]} cy={tikz.marker[1]} r={6 / scale} />
-            <circle class="marker-dot" cx={tikz.marker[0]} cy={tikz.marker[1]} r={2 / scale} />
-          {/if}
-          {#if pickedAt}
-            <circle class="picked" cx={pickedAt[0]} cy={pickedAt[1]} r={4 / scale} />
-          {/if}
-        </svg>
-      </div>
+      />
+      <svg viewBox="{visible.x} {visible.y} {visible.width} {visible.height}" aria-hidden="true">
+        {#each lines as l, i (i)}
+          <line class={l.kind} x1={l.from[0]} y1={l.from[1]} x2={l.to[0]} y2={l.to[1]} />
+        {/each}
+        {#if tikz.marker}
+          <circle class="marker" cx={tikz.marker[0]} cy={tikz.marker[1]} r={6 / scale} />
+          <circle class="marker-dot" cx={tikz.marker[0]} cy={tikz.marker[1]} r={2 / scale} />
+        {/if}
+        {#if outline}
+          <g class="shape" transform={matrix}>
+            {#if outline.kind === 'ellipse'}
+              <ellipse cx={outline.center[0]} cy={outline.center[1]} rx={outline.rx} ry={outline.ry} />
+            {:else if outline.kind === 'line'}
+              <path d="M{outline.from} L{outline.to}" />
+            {:else}
+              <path d="M{outline.from} L{outline.to[0]},{outline.from[1]} L{outline.to} L{outline.from[0]},{outline.to[1]} Z" />
+            {/if}
+          </g>
+        {/if}
+        {#if pickedAt && drag?.kind !== 'pan'}
+          <circle class="picked" cx={pickedAt[0]} cy={pickedAt[1]} r={4 / scale} />
+        {/if}
+      </svg>
+      {#if shape && mouse}
+        <!-- 右の端では、マウスの左側に出す -->
+        <span
+          class="label"
+          style:left={mouse[0] < width / 2 ? `${mouse[0] + 14}px` : null}
+          style:right={mouse[0] < width / 2 ? null : `${width - mouse[0] + 14}px`}
+          style:top="{Math.min(mouse[1] + 14, height - 26)}px">{shape.path}</span
+        >
+      {/if}
     {:else if tikz.problems.length === 0 && !tikz.failure}
       <p class="placeholder">
         {tikz.inside ? '図を作成しています…' : 'カーソルを tikzpicture 環境の中に置くと、ここにプレビューが表示されます'}
@@ -264,6 +442,21 @@
     font-size: 12px;
     text-align: right;
   }
+  .bar button[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--bg-hover);
+  }
+  .bar .options {
+    flex: 1;
+    min-width: 90px;
+    height: 22px;
+    padding: 0 4px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--bg);
+    color: var(--fg);
+    font-size: 12px;
+  }
   .ratio {
     min-width: 40px;
     color: var(--fg);
@@ -311,26 +504,50 @@
   .body {
     display: flex;
     flex: 1;
+    position: relative;
     min-height: 0;
-    overflow: auto;
+    overflow: hidden;
     background: #3b3f46;
   }
   .paper {
-    position: relative;
-    flex: none;
-    /* 小さければ中央に置き、大きければ端までスクロールできるようにする */
-    margin: auto;
     background: #fff;
   }
   .paper.pickable {
     cursor: crosshair;
   }
+  .paper.panning {
+    cursor: grabbing;
+  }
   .paper img,
   .paper svg {
     position: absolute;
+  }
+  .paper img {
+    max-width: none;
+  }
+  .paper svg {
     inset: 0;
     width: 100%;
     height: 100%;
+  }
+  .shape {
+    fill: rgb(37 99 235 / 0.08);
+    stroke: #2563eb;
+    stroke-width: 2px;
+  }
+  .shape > * {
+    vector-effect: non-scaling-stroke;
+  }
+  .label {
+    position: absolute;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: rgb(30 33 39 / 0.9);
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
   }
   .paper.stale img {
     opacity: 0.3;

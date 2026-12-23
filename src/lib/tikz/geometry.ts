@@ -131,11 +131,17 @@ export function snap(view: Affine, point: Point, steps: Point): Point | null {
   return [0, 1].map((i) => Math.round(user[i] / steps[i]) * steps[i]) as Point
 }
 
-/** 刻みに合わせて丸めた、TeX に書く数 */
-function formatNumber(value: number, step: number): string {
-  const digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9))
+/** 小数点以下 `digits` 桁までの、TeX に書く数 */
+export function trimNumber(value: number, digits: number): string {
   const text = value.toFixed(digits)
   return Number(text) === 0 ? '0' : digits > 0 ? text.replace(/\.?0+$/, '') : text
+}
+
+/** 刻みに合わせて丸めた、TeX に書く数。刻みが 0.25 なら 2 桁まで書く */
+function formatNumber(value: number, step: number): string {
+  let digits = 0
+  while (digits < 9 && Math.abs(Number(step.toFixed(digits)) - step) > step * 1e-6) digits++
+  return trimNumber(value, digits)
 }
 
 export function formatCoordinate([x, y]: Point, steps: Point): string {
@@ -149,7 +155,7 @@ export interface GridLine {
   kind: 'axis' | 'major' | 'minor'
 }
 
-/** これより多くなるなら、細かい線は引かない */
+/** これより多くなるなら、間隔を広げる */
 const MAX_LINES = 600
 
 /** `area` を覆うグリッド。`steps` が細かい線、`major` が太い線の刻み */
@@ -166,7 +172,7 @@ export function gridLines(view: Affine, area: Box, steps: Point, major: Point): 
   const ranges = [range(0), range(1)]
   const count = (s: Point) => ranges.reduce((sum, [min, max], i) => sum + (max - min) / s[i], 0)
   if (count(steps) > MAX_LINES) {
-    if (count(major) > MAX_LINES) return []
+    while (count(major) > MAX_LINES) major = [major[0] * 10, major[1] * 10]
     steps = major
   }
   const lines: GridLine[] = []
@@ -184,7 +190,7 @@ export function gridLines(view: Affine, area: Box, steps: Point, major: Point): 
   return lines
 }
 
-/** 表示する範囲。図の外にも点を置けるよう、まわりを広げる。小さい図でも一定の広さにする */
+/** 「全体」で表示する範囲。図のまわりを少し広げ、小さい図でも一定の広さにする */
 export function displayArea(view: Box): Box {
   const cm = 72 / 2.54
   const grow = (from: number, size: number): [number, number] => {
