@@ -26,7 +26,7 @@ export interface Affine {
   f: number
 }
 
-const PT_PER_CM = 72.27 / 2.54
+export const PT_PER_CM = 72.27 / 2.54
 
 export function apply(m: Affine, [x, y]: Point): Point {
   return [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]

@@ -5,6 +5,7 @@
   import { onMount } from 'svelte'
   import type { Problem } from '../ipc'
   import { apply, gridLines, type Point } from './geometry'
+  import { formatScale, stepScale } from './scale'
   import { STEPS, type TikzController } from './tikz.svelte'
 
   let { tikz, onopen }: { tikz: TikzController; onopen: (problem: Problem) => void } = $props()
@@ -44,6 +45,29 @@
     if (!steps || (steps[0] === tikz.settings.snap && steps[1] === tikz.settings.snap)) return ''
     return steps[0] === steps[1] ? `（座標で ${steps[0]} ずつ）` : `（座標で横 ${steps[0]}・縦 ${steps[1]} ずつ）`
   })
+
+  const changeScale = (direction: 1 | -1) => tikz.scale !== null && tikz.setScale(stepScale(tikz.scale, direction))
+
+  /** 入力欄の値。正の数でなければ元の値に戻す */
+  function readNumber(e: Event, current: number): number | null {
+    const input = e.currentTarget as HTMLInputElement
+    const value = Number(input.value.normalize('NFKC'))
+    if (value > 0 && Number.isFinite(value)) return value
+    input.value = formatScale(current)
+    return null
+  }
+
+  function enterScale(e: Event) {
+    const value = readNumber(e, tikz.scale ?? 1)
+    if (value !== null) tikz.setScale(value)
+  }
+
+  function enterWidth(e: Event) {
+    const value = readNumber(e, tikz.settings.width)
+    if (value === null) return
+    tikz.settings.width = value
+    tikz.handleFitSettings()
+  }
 
   function position(e: MouseEvent): Point | null {
     if (!drawing) return null
@@ -94,6 +118,39 @@
       {#if picked}<span class="coordinate">{picked.text}</span>{stepNote}{/if}
     </span>
   </div>
+  <div class="bar">
+    <span title="図の scale。座標や文字の大きさはそのままで、図の大きさだけを変えます">縮尺</span>
+    <button type="button" aria-label="縮尺を小さく" disabled={tikz.scale === null} onclick={() => changeScale(-1)}>−</button>
+    <input
+      class="number"
+      aria-label="scale"
+      disabled={tikz.scale === null}
+      value={tikz.scale === null ? '' : formatScale(tikz.scale)}
+      onchange={enterScale}
+    />
+    <button type="button" aria-label="縮尺を大きく" disabled={tikz.scale === null} onclick={() => changeScale(1)}>＋</button>
+    <select
+      aria-label="実寸の単位"
+      title="実寸で書くときの、座標の 1 の長さ。縮尺の比の計算に使います"
+      bind:value={tikz.settings.unit}
+      onchange={() => tikz.saveSettings()}
+    >
+      <option value="mm">1=1mm</option>
+      <option value="cm">1=1cm</option>
+    </select>
+    <span class="ratio" title="紙の上の長さ : 実寸">{tikz.ratio ?? ''}</span>
+    <span class="fit">
+      幅
+      <input class="number" aria-label="目標の幅 (cm)" value={formatScale(tikz.settings.width)} onchange={enterWidth} />cm
+      <button type="button" title="図の幅が目標の幅になる scale にします" disabled={tikz.scale === null} onclick={() => tikz.fit()}
+        >合わせる</button
+      >
+      <label title="プレビューを更新したとき、目標の幅を超えていれば自動で縮めます">
+        <input type="checkbox" bind:checked={tikz.settings.auto} onchange={() => tikz.handleFitSettings()} />自動
+      </label>
+    </span>
+  </div>
+  {#if tikz.scaleNote}<p class="hint blocked">{tikz.scaleNote}</p>{/if}
   {#if drawing}
     <p class={['hint', { blocked: tikz.blocked }]}>
       {tikz.blocked ?? (tikz.place ? 'クリックすると、カーソルの位置に座標が入ります' : ' ')}
@@ -168,10 +225,11 @@
   .bar {
     display: flex;
     flex: none;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
-    height: 28px;
-    padding: 0 6px;
+    gap: 2px 4px;
+    min-height: 28px;
+    padding: 2px 6px;
     border-bottom: 1px solid var(--border);
     color: var(--fg-muted);
     font-size: 12px;
@@ -191,7 +249,37 @@
     min-width: 24px;
     cursor: pointer;
   }
-  .bar button:hover {
+  .bar button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .bar .number {
+    width: 48px;
+    height: 22px;
+    padding: 0 4px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--bg);
+    color: var(--fg);
+    font-size: 12px;
+    text-align: right;
+  }
+  .ratio {
+    min-width: 40px;
+    color: var(--fg);
+  }
+  .fit {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+  }
+  .fit label {
+    display: flex;
+    align-items: center;
+    margin: 0;
+  }
+  .bar button:not(:disabled):hover {
     background: var(--bg-hover);
   }
   .bar label {

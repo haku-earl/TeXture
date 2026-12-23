@@ -22,6 +22,7 @@ import {
   formatCoordinate,
   locate,
   type Point,
+  PT_PER_CM,
   snap,
   stepsFor,
   texToView,
@@ -29,6 +30,7 @@ import {
   viewBoxOf,
   withArea,
 } from './geometry'
+import { fitScale, formatRatio, formatScale, type Measured, readScale, type ScaleOption } from './scale'
 import { bodyDefinitions, buildPreamble, instrument } from './source'
 
 /** 編集が止まってからコンパイルするまでの時間 [ms] */
@@ -59,7 +61,23 @@ export interface Drawing {
   scopes: number
   /** どの図か（ファイルと、その中の順番） */
   owner: string
+  /** コンパイルした文書 */
+  doc: Text
+  /** コンパイルしたときの scale と図の幅。scale を変えられない図や、幅が分からない図では null */
+  measured: Measured | null
 }
+
+/** 「幅に合わせる」の途中。文字の大きさは変わらないので、描き直して測りながら近づける */
+interface Fitting {
+  owner: string
+  auto: boolean
+  /** 始める前の scale */
+  start: number
+  previous: Measured | null
+  count: number
+}
+/** 描き直す回数の上限 */
+const MAX_FITS = 4
 
 /** カーソルのある図 */
 interface Found {
@@ -83,13 +101,21 @@ interface Settings {
   grid: number
   /** 座標の刻み [cm] */
   snap: number
+  /** 実寸で書くときの、座標の 1 の長さ */
+  unit: 'mm' | 'cm'
+  /** 図の幅の目標 [cm] */
+  width: number
+  /** 目標の幅を超えた図を、自動で縮める */
+  auto: boolean
 }
+
+const DEFAULT_SETTINGS: Settings = { grid: 1, snap: 0.5, unit: 'mm', width: 12, auto: false }
 
 function loadSettings(): Settings {
   try {
-    return { grid: 1, snap: 0.5, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') }
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') }
   } catch {
-    return { grid: 1, snap: 0.5 }
+    return { ...DEFAULT_SETTINGS }
   }
 }
 
@@ -108,6 +134,9 @@ export class TikzController {
   /** カーソルのある座標の、SVG での位置 */
   marker = $state.raw<Point | null>(null)
   settings = $state<Settings>(loadSettings())
+  /** カーソルのある図の scale。null なら変えられず、`scaleNote` がその理由 */
+  scale = $state.raw<number | null>(null)
+  scaleNote = $state<string | null>(null)
   /** 設定ファイルの [tikz] preamble */
   preamble = ''
 
@@ -122,6 +151,11 @@ export class TikzController {
   /** 最後に調べた文書と、その中の図 */
   #parsed: { doc: Text; text: string; masked: string; pictures: Picture[] } | null = null
   #owner: string | null = null
+  #fitting: Fitting | null = null
+  /** 自動で変える前の scale（図ごと）。利用者がこの値に戻したら、その図の自動調整をやめる */
+  #autoFrom = new Map<string, Set<number>>()
+  /** 自動調整をやめた図と、その理由 */
+  #paused = new Map<string, string>()
 
   constructor(ws: Workspace, build: BuildController) {
     this.#ws = ws
@@ -159,6 +193,8 @@ export class TikzController {
     this.#show(null)
     this.#owner = null
     this.inside = false
+    this.#fitting = null
+    this.#resumeAuto()
     this.#updateCursor(null)
   }
 
@@ -210,6 +246,10 @@ export class TikzController {
     this.marker = null
     this.blocked = null
     const drawing = this.drawing
+    const scale = found && this.#scaleOf(found)
+    this.scale = scale && typeof scale !== 'string' ? scale.value : null
+    const paused = found ? this.#paused.get(found.owner) : undefined
+    this.scaleNote = typeof scale === 'string' ? scale : (paused ?? null)
     if (!found) {
       this.blocked = 'カーソルを tikzpicture の中に置いてください'
       return
@@ -289,7 +329,7 @@ export class TikzController {
     this.failure = null
     if (outcome.kind === 'ok') {
       this.problems = []
-      this.#show(outcome, picture.scopes.length, owner)
+      this.#show(outcome, found)
     } else if (outcome.kind === 'error') {
       // 別の図の絵を残しても紛らわしい
       if (this.drawing && this.drawing.owner !== owner) this.#show(null)
@@ -299,6 +339,8 @@ export class TikzController {
         return { ...p, line, file: line === null ? null : found.doc.path }
       })
     }
+    if (outcome.kind === 'ok') this.#fitDrawing()
+    else if (this.#fitting) this.#giveUpFit(this.#fitting, 'この縮尺では図を描けないため、元の scale に戻しました')
     const now = this.#ws.active
     this.#updateCursor(now && this.#locate(now))
   }
@@ -313,19 +355,24 @@ export class TikzController {
     )
   }
 
-  #show(outcome: Extract<ipc.TikzOutcome, { kind: 'ok' }> | null, scopes = 0, owner = '') {
+  #show(outcome: Extract<ipc.TikzOutcome, { kind: 'ok' }> | null, found?: Found) {
     const old = this.drawing
     const view = outcome && viewBoxOf(outcome.svg)
-    if (outcome && view) {
+    if (outcome && view && found) {
       const area = displayArea(view)
+      const { geometry } = outcome
+      const scale = this.#scaleOf(found)
+      const width = geometry ? (geometry.ne[0] - geometry.sw[0]) / PT_PER_CM : 0
       this.drawing = {
         // <img> で表示すれば、図に埋め込まれたスクリプトが動くことは無い
         url: URL.createObjectURL(new Blob([withArea(outcome.svg, area)], { type: 'image/svg+xml' })),
         area,
         tex: outcome.geometry && texToView(view, outcome.geometry),
         frames: outcome.geometry?.frames ?? {},
-        scopes,
-        owner,
+        scopes: found.picture.scopes.length,
+        owner: found.owner,
+        doc: found.doc.current.doc,
+        measured: typeof scale !== 'string' && width > 0 ? { scale: scale.value, width } : null,
       }
     } else {
       this.drawing = null
@@ -333,6 +380,121 @@ export class TikzController {
       this.failure = null
     }
     if (old) URL.revokeObjectURL(old.url)
+  }
+
+  // ---- 縮尺 ----
+
+  #scaleOf(found: Found): ScaleOption | string {
+    return readScale(found.masked, found.picture)
+  }
+
+  /** カーソルのある図の scale を書き換える */
+  setScale(value: number) {
+    this.#fitting = null
+    if (this.#owner && !this.settings.auto) this.#paused.delete(this.#owner)
+    this.#writeScale(value)
+  }
+
+  #writeScale(value: number): boolean {
+    const doc = this.#ws.active
+    const found = doc && this.#locate(doc)
+    if (!doc?.view || !found || !(value > 0) || !Number.isFinite(value)) return false
+    const scale = this.#scaleOf(found)
+    if (typeof scale === 'string') return false
+    const insert = scale.before + formatScale(value) + scale.after
+    if (scale.value === Number(formatScale(value))) return false
+    doc.view.dispatch({ changes: { from: scale.from, to: scale.to, insert }, userEvent: 'input.scale' })
+    return true
+  }
+
+  /** 図の幅が目標になる scale にする */
+  fit() {
+    const drawing = this.drawing
+    if (!this.#owner || this.scale === null) return
+    this.#paused.delete(this.#owner)
+    this.#fitting = { owner: this.#owner, auto: false, start: this.scale, previous: null, count: 0 }
+    // 編集した後でまだ描き直していなければ、描き直してから測る
+    if (drawing?.owner === this.#owner && drawing.doc === this.#ws.active?.current.doc) this.#fitDrawing()
+  }
+
+  /** 自動調整の設定か、目標の幅が変わった */
+  handleFitSettings() {
+    this.saveSettings()
+    this.#resumeAuto()
+    if (this.settings.auto) this.#fitDrawing()
+    const doc = this.#ws.active
+    this.#updateCursor(doc && this.#locate(doc))
+  }
+
+  #resumeAuto() {
+    this.#autoFrom.clear()
+    this.#paused.clear()
+  }
+
+  /** 描き直した図の幅を見て、必要なら scale を変える。変えるとまた描き直され、ここに戻る */
+  #fitDrawing() {
+    const drawing = this.drawing
+    const doc = this.#ws.active
+    // 描いている間に編集されていたら、次に描き直したときに調べる
+    if (!drawing || !doc?.view || drawing.doc !== doc.current.doc || drawing.owner !== this.#owner) return
+    const { measured, owner } = drawing
+    const target = this.settings.width
+    if (this.#fitting && this.#fitting.owner !== owner) this.#fitting = null
+    if (!measured || !(target > 0)) {
+      this.#fitting = null
+      return
+    }
+    if (!this.#fitting) {
+      if (!this.settings.auto || measured.width <= target || this.#paused.has(owner)) return
+      if (this.#autoFrom.get(owner)?.has(measured.scale)) {
+        this.#paused.set(owner, 'scale を元に戻したので、この図の自動調整を止めています（「自動」を入れ直すと再開）')
+        return
+      }
+      this.#fitting = { owner, auto: true, start: measured.scale, previous: null, count: 0 }
+    }
+    if (doc.view.composing) {
+      // 日本語の変換中に書き換えると、入力が乱れることがある
+      setTimeout(() => this.#fitDrawing(), EDIT_DELAY)
+      return
+    }
+    const fitting = this.#fitting
+    const next = fitScale(measured, target, fitting.previous)
+    const fits = measured.width <= target
+    // 目標に収まっていて、これ以上は近づかない（自動では拡大しない）
+    const done = fits && (next === null || next === measured.scale || (fitting.auto && next > measured.scale))
+    if (done) {
+      this.#fitting = null
+      return
+    }
+    if (next === null || fitting.count >= MAX_FITS) {
+      if (fits) this.#fitting = null
+      else this.#giveUpFit(fitting, '文字の幅などがあるため、縮尺だけでは目標の幅に収まりません')
+      return
+    }
+    if (fitting.auto) {
+      const from = this.#autoFrom.get(owner) ?? new Set()
+      this.#autoFrom.set(owner, from.add(measured.scale))
+    }
+    this.#fitting = { ...fitting, previous: measured, count: fitting.count + 1 }
+    if (!this.#writeScale(next)) this.#fitting = null
+  }
+
+  /** 目標の幅にできなかった図を、元の大きさに戻す */
+  #giveUpFit(fitting: Fitting, reason: string) {
+    this.#fitting = null
+    // 始める前からのエラーなら、何もしていない
+    if (fitting.count === 0) return
+    this.#paused.set(fitting.owner, reason)
+    this.#writeScale(fitting.start)
+  }
+
+  /** 実寸に対する紙の上での大きさの比（「1:2」など）。図の座標の単位が分からなければ null */
+  get ratio(): string | null {
+    const drawing = this.drawing
+    const frame = drawing?.frames[0]
+    if (!frame || !drawing.measured || this.scale === null || drawing.owner !== this.#owner) return null
+    const unit = Math.hypot(frame.x[0] - frame.o[0], frame.x[1] - frame.o[1]) / PT_PER_CM / drawing.measured.scale
+    return formatRatio(unit * this.scale * (this.settings.unit === 'mm' ? 10 : 1))
   }
 
   /** `cm` にあたる座標の刻み */
