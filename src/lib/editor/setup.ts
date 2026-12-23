@@ -17,6 +17,8 @@ import {
   lineNumbers,
   rectangularSelection,
 } from '@codemirror/view'
+import { latexCompletion } from './completion'
+import type { CompletionProject } from './completion/project'
 import { dollarMatching } from './dollarMatch'
 import { foldEnclosing, latexFolding } from './folding'
 import { latex } from './language'
@@ -69,6 +71,8 @@ const vscodeKeymap = [
 export interface EditorOptions {
   /** 全角スペースと行末空白を表示する */
   showWhitespace: boolean
+  /** 補完のもとになる文書の情報。無ければ補完しない（.bib など） */
+  completion?: CompletionProject
 }
 
 export const DEFAULT_EDITOR_OPTIONS: EditorOptions = { showWhitespace: true }
@@ -107,6 +111,7 @@ function baseExtensions(options: EditorOptions): Extension[] {
     latex(),
     latexFolding(),
     dollarMatching(),
+    options.completion ? latexCompletion(options.completion) : [],
     options.showWhitespace ? whitespaceVisibility() : [],
     editorTheme,
   ]

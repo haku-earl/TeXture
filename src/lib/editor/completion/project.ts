@@ -1,0 +1,66 @@
+// 補完の候補のもとになる、文書とこのパソコンの情報。
+// 文書の定義の読み直しは、保存したときとファイルを切り替えたときに行う（CLAUDE.md §6）。
+
+import * as ipc from '../../ipc'
+import { dirname, pathKey } from '../../paths'
+import { EMPTY_DATA, Extractor, type ProjectData, type SourceFile } from './extract'
+
+export class CompletionProject {
+  data: ProjectData = EMPTY_DATA
+  snippets: ipc.Snippet[] = []
+  /** 開いているフォルダ（ファイル名の候補を探す範囲） */
+  folder: string | null = null
+  /** ルートファイルのフォルダ（\input などの相対パスの基準） */
+  base: string | null = null
+
+  #extractor = new Extractor()
+  #installed: Promise<ipc.InstalledPackages> | null = null
+  #generation = 0
+
+  /**
+   * 文書の定義を読み直す。`root` はルートファイル（決まらなければ null で、`active` だけを読む）、
+   * `open` は開いているファイルの今の内容（未保存でもこちらを使う）
+   */
+  async refresh(folder: string, root: string | null, active: SourceFile, open: SourceFile[]) {
+    const generation = ++this.#generation
+    const files = root ? await ipc.projectSources(root) : []
+    // 待っている間に次の読み直しが始まった
+    if (generation !== this.#generation) return
+    const edited = new Map(open.map((f) => [pathKey(f.path), f.text]))
+    const merged = files.map((f) => ({ path: f.path, text: edited.get(pathKey(f.path)) ?? f.text }))
+    // まだどこからも \input していないファイルを編集している
+    if (!files.some((f) => pathKey(f.path) === pathKey(active.path))) merged.push(active)
+    this.data = this.#extractor.build(merged)
+    // 初めて \usepackage{ を打ったときに待たせないよう、先に調べておく
+    void this.installed()
+    this.folder = folder
+    this.base = dirname(root ?? active.path)
+  }
+
+  clear() {
+    this.#generation++
+    this.data = EMPTY_DATA
+    this.folder = null
+    this.base = null
+  }
+
+  /** TeX Live のパッケージとクラス。初回だけ調べる */
+  installed(): Promise<ipc.InstalledPackages> {
+    this.#installed ??= ipc.installedPackages().then(
+      (found) => {
+        // TeX Live が見つからなかったら、次にまた調べる
+        if (found.packages.length === 0) this.#installed = null
+        return found
+      },
+      () => {
+        this.#installed = null
+        return { packages: [], classes: [] }
+      },
+    )
+    return this.#installed
+  }
+
+  async files(): Promise<string[]> {
+    return this.folder ? ipc.listFiles(this.folder).catch(() => []) : []
+  }
+}

@@ -406,3 +406,45 @@
 
 ### 検討事項
 - 辞書に無いメッセージだけを、軽量な翻訳モデルで訳す案（利用者の提案）。意味検索用のモデルを組み込む P8 で検討する。SPEC の変更になるので、そのときに承認を得る。
+
+---
+
+## P5 補完・スニペット — 2026-12-23
+
+### やったこと
+- `src/lib/editor/completion/`（`@codemirror/autocomplete`）
+  - 命令（`\` の後）、環境（`\begin{`）、ラベル（`\ref{` `\eqref{` `\cref{` など。`\figref` のような自作の `…ref` も）、引用（`\cite{` など）、ファイル（`\input{` `\include{` `\includegraphics{` `\bibliography{`）、パッケージ（`\usepackage{`）。仕様に加えて `\documentclass{` と `\end{` にも候補を出す。
+  - 環境を確定すると `\end{...}` が入り、カーソルが中へ移る。すでにある環境の名前を変えたときは `\end` の名前も変わる。
+  - ラベルには、見出し・キャプション・数式の行・定理の題名などを並べて表示する。`\newtcbtheorem` の「接頭辞:ラベル」と、`label=` で付けたラベルも出る。
+  - Tab と Enter で確定。`\hline` のように打ち終えていて、確定しても変わらないときの Enter は改行にする。
+  - コメントの中では出さない。スニペットは 2 文字以上打ったときだけ、数式用（`frac` など）は数式の中だけ。
+- 文書内定義の抽出: ルートから `\input` などを辿った全ファイルと、フォルダ内の自作の `.sty` / `.cls`。読み直すのは、保存したとき・ファイルを切り替えたとき・外で変わったとき。変わっていないファイルは前の結果を使う。
+- `src-tauri/resources/commands.json`: 命令 553、環境 76、パッケージの説明 77。各命令が、書いたパッケージだけを読み込んだ TeX Live 2025 で定義されていることを機械的に確認した（TikZ の `\draw` など、環境の中やライブラリでだけ使えるものは除く。physics・biblatex・fontspec・beamer・minted の一部は個別確認をしていない）。
+- スニペット: 同梱は `src-tauri/resources/snippets.toml`（fig tab eq ali enum item desc frac sqrt sum prod int lim diff pdiff mat cases tikz center dim）。利用者のものは `%APPDATA%\TeXture\snippets\*.toml`。フォルダが無ければ、書き方の説明を入れて作る。
+- Rust: `sources.rs`（ファイル集め）、`texlive.rs`（`ls-R` の走査。起動中は覚えておく）、`snippets.rs`。
+- 見本 `tests/fixtures/docs/tcolorbox-env/` を追加（TeX Live で警告なくビルドできる）。
+
+### 手元での確認結果
+- Rust 98 件（TeX Live が必要な 4 件を除く。追加した `ls-R` の 1 件は個別に実行して成功）、フロントエンド 176 件、型検査、clippy、fmt すべて成功。
+- **受け入れ条件**: 見本を実際のアプリで開き、`\begin{` で notice / proof / example / training（と定理など）が、`\ref{` 系で 2 つのファイルの全ラベル 8 件が出ることを確認した。
+- ほかにアプリで確認: スニペットの Tab 移動、画像・ファイル・パッケージの候補、日本語のラベルを IME で絞り込むこと、`.bib` を外で変えると候補に出ること。
+- 3 万 6 千行・5,600 ラベルの文書で、最初の読み取りが約 0.3 秒、候補の表示は 10 ミリ秒以下。
+
+### 未解決事項
+- 書いたばかりのラベルや命令は、保存するまで候補に出ない（CLAUDE.md §6 の方針どおり）。候補を出すたびに今のファイルだけ読み直す形にもできる。
+- 自作の `.sty` は、ルートファイルのフォルダ（または読み込んだファイルのフォルダ）にあるものだけを読む。TEXMFHOME に置いたものは読まない。
+- TeX を実行せずに文字として読むので、別の命令の中で作られる定義やラベルは見つからない。
+- MiKTeX には `ls-R` が無いので、パッケージ名の候補が出ない。
+
+### 手で確認する手順
+準備: `tests\fixtures\docs\tcolorbox-env` を別の場所にコピーし、`npm run tauri dev` で起動してそのフォルダを開き、`main.tex` を開く。
+1. 本文で `\begin{` と打つ → notice / proof / example / training が候補に出ること。選んで Enter → `\end{...}` が入り、カーソルが中にあること。
+2. `\ref{` と打つ → `章\第1章.tex` のものも含めて 8 つのラベルが、見出しや数式の一部とともに出ること。
+3. `\cite{` → 文献が著者・年・題名とともに出ること。
+4. `fig` と打って Enter → 図の雛形が入り、Tab で次の場所へ移れること。
+5. `$` の後で `frac` → 分数が入ること。数式の外では出ないこと。
+6. `\usepackage{tcol` → `tcolorbox` が出ること。`\input{` → `章/第1章` が出ること。
+7. `\begin{align}` … `\end{align}` の、`\begin` の側の名前を消して `gather` を候補から選ぶ → `\end` も変わること。
+8. `\label{あ}` を書いて保存 → `\ref{` の候補に出ること。日本語入力中に、候補が変換の邪魔をしないこと。
+9. `%APPDATA%\TeXture\snippets\my-snippets.toml` の例の行頭の `# ` を外して保存し、TeXture に戻る → `memo` が候補に出ること。
+10. 自分の文書で、自作の環境・命令・ラベルがすべて出ること。足りないものがあれば、定義の書き方を知らせてほしい。

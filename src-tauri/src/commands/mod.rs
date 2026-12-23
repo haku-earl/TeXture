@@ -1,4 +1,5 @@
 pub mod build;
+pub mod completion;
 pub mod fs;
 pub mod synctex;
 

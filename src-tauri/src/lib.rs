@@ -3,9 +3,12 @@ mod commands;
 mod config;
 mod log_parser;
 mod project;
+mod snippets;
+mod sources;
 mod synctex;
 #[cfg(test)]
 mod testutil;
+mod texlive;
 
 use std::sync::Arc;
 
@@ -33,6 +36,10 @@ pub fn run() {
             commands::build::pdf_path_for,
             commands::synctex::synctex_forward,
             commands::synctex::synctex_inverse,
+            commands::completion::project_sources,
+            commands::completion::list_files,
+            commands::completion::installed_packages,
+            commands::completion::get_snippets,
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

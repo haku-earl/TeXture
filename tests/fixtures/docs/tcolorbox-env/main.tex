@@ -1,0 +1,32 @@
+\documentclass[uplatex,dvipdfmx]{jsarticle}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{myboxes} % このフォルダの myboxes.sty
+\usepackage[dvipdfmx]{hyperref}
+\usepackage{pxjahyper}
+
+\graphicspath{{図/}}
+
+% 自作の命令
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\abs}[1]{\left\lvert #1 \right\rvert}
+\newcommand{\pd}[3][]{\frac{\partial^{#1} #2}{\partial #3^{#1}}}
+\DeclareMathOperator{\rank}{rank}
+\def\vecb#1{\boldsymbol{#1}}
+% \newcommand{\commentedout}{使わない}
+
+% 自作の環境
+\newenvironment{indented}[1]{\begin{quote}\textbf{#1}\par}{\end{quote}}
+\newtheorem{lemma}{補題}[section]
+
+\begin{document}
+\section{はじめに}\label{sec:intro}
+本文から \verb|\label{fake:verb}| のように書いても、ラベルにはならない。
+節 \ref{sec:energy}、式 \eqref{eq:energy}、図 \ref{fig:mark}、定理 \ref{thm:pythagoras} を参照する。
+文献は \cite{knuth1984}、\cite{okumura2020}。
+
+\input{章/第1章}
+
+\bibliographystyle{jplain}
+\bibliography{refs}
+\end{document}

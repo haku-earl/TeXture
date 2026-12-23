@@ -131,7 +131,7 @@ pub fn magic_value(text: &str, key: &str) -> Option<String> {
 }
 
 /// 行から `%` 以降のコメントを取り除く（`\%` はコメントではない）
-fn strip_comment(line: &str) -> &str {
+pub(crate) fn strip_comment(line: &str) -> &str {
     let bytes = line.as_bytes();
     let mut i = 0;
     while i < bytes.len() {
@@ -163,7 +163,7 @@ fn is_tex(path: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("tex"))
 }
 
-fn read_lossy(path: &Path) -> Option<String> {
+pub(crate) fn read_lossy(path: &Path) -> Option<String> {
     fs::read(path)
         .ok()
         .map(|b| String::from_utf8_lossy(&b).into_owned())

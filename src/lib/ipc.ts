@@ -234,3 +234,44 @@ export function synctexInverse(
 ): Promise<SourcePos | null> {
   return invoke('synctex_inverse', { pdf, root, page, x, y })
 }
+
+// ---- 補完（src-tauri/src/sources.rs、texlive.rs、snippets.rs） ----
+
+/** ルートファイルから読み込まれる全ファイル（.tex / .bib / 自作の .sty と .cls）の中身 */
+export function projectSources(root: string): Promise<{ path: string; text: string }[]> {
+  return invoke('project_sources', { root })
+}
+
+/** フォルダ内の、\input や \includegraphics で使うファイル */
+export function listFiles(folder: string): Promise<string[]> {
+  return invoke('list_files', { folder })
+}
+
+export interface InstalledPackages {
+  packages: string[]
+  classes: string[]
+}
+
+/** TeX Live に入っているパッケージとクラスの名前（拡張子なし）。見つからなければ空 */
+export function installedPackages(): Promise<InstalledPackages> {
+  return invoke('installed_packages')
+}
+
+export interface Snippet {
+  prefix: string
+  detail: string
+  body: string
+  /** 数式の中でだけ使う */
+  math: boolean
+}
+
+export interface LoadedSnippets {
+  snippets: Snippet[]
+  /** 読めなかったファイルと、その理由 */
+  error: string | null
+}
+
+/** 同梱と利用者（%APPDATA%/TeXture/snippets/*.toml）のスニペット */
+export function getSnippets(): Promise<LoadedSnippets> {
+  return invoke('get_snippets')
+}

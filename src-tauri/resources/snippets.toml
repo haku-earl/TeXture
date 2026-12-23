@@ -1,0 +1,182 @@
+# 同梱のスニペット（SPEC.md §4.4）。書き方は src/snippets.rs の EXAMPLE を参照。
+# 利用者が %APPDATA%/TeXture/snippets/*.toml に同じ prefix で書くと置き換わる。
+
+[[snippet]]
+prefix = "fig"
+detail = "図（画像・キャプション・ラベル）"
+body = '''
+\begin{figure}[${1:htbp}]
+	\centering
+	\includegraphics[width=${2:0.8}\linewidth]{${3:ファイル名}}
+	\caption{${4:キャプション}}
+	\label{fig:${5:ラベル}}
+\end{figure}
+${0}
+'''
+
+[[snippet]]
+prefix = "tab"
+detail = "表（キャプション・ラベル・tabular）"
+body = '''
+\begin{table}[${1:htbp}]
+	\centering
+	\caption{${2:キャプション}}
+	\label{tab:${3:ラベル}}
+	\begin{tabular}{${4:lcr}}
+		\hline
+		${5:見出し1} & ${6:見出し2} & ${7:見出し3} \\
+		\hline
+		${0} &  &  \\
+		\hline
+	\end{tabular}
+\end{table}
+'''
+
+[[snippet]]
+prefix = "eq"
+detail = "番号付きの数式"
+body = '''
+\begin{equation}
+	${1}
+	\label{eq:${2:ラベル}}
+\end{equation}
+${0}
+'''
+
+[[snippet]]
+prefix = "ali"
+detail = "位置をそろえた複数行の数式"
+body = '''
+\begin{align}
+	${1:左辺} &= ${2:右辺} \\
+	&= ${0}
+\end{align}
+'''
+
+[[snippet]]
+prefix = "enum"
+detail = "番号付きの箇条書き"
+body = '''
+\begin{enumerate}
+	\item ${0}
+\end{enumerate}
+'''
+
+[[snippet]]
+prefix = "item"
+detail = "箇条書き"
+body = '''
+\begin{itemize}
+	\item ${0}
+\end{itemize}
+'''
+
+[[snippet]]
+prefix = "desc"
+detail = "見出し付きの箇条書き"
+body = '''
+\begin{description}
+	\item[${1:見出し}] ${0}
+\end{description}
+'''
+
+[[snippet]]
+prefix = "frac"
+detail = "分数"
+math = true
+body = '\frac{${1:分子}}{${2:分母}}${0}'
+
+[[snippet]]
+prefix = "sqrt"
+detail = "平方根"
+math = true
+body = '\sqrt{${1}}${0}'
+
+[[snippet]]
+prefix = "sum"
+detail = "総和"
+math = true
+body = '\sum_{${1:i=1}}^{${2:n}} ${0}'
+
+[[snippet]]
+prefix = "prod"
+detail = "総乗"
+math = true
+body = '\prod_{${1:i=1}}^{${2:n}} ${0}'
+
+[[snippet]]
+prefix = "int"
+detail = "定積分"
+math = true
+body = '\int_{${1:a}}^{${2:b}} ${3:f(x)} \,d${4:x}${0}'
+
+[[snippet]]
+prefix = "lim"
+detail = "極限"
+math = true
+body = '\lim_{${1:n} \to ${2:\infty}} ${0}'
+
+[[snippet]]
+prefix = "diff"
+detail = "微分"
+math = true
+body = '\frac{d${1:y}}{d${2:x}}${0}'
+
+[[snippet]]
+prefix = "pdiff"
+detail = "偏微分"
+math = true
+body = '\frac{\partial ${1:f}}{\partial ${2:x}}${0}'
+
+[[snippet]]
+prefix = "mat"
+detail = "行列（丸括弧）"
+math = true
+body = '''
+\begin{pmatrix}
+	${1:a} & ${2:b} \\
+	${3:c} & ${4:d}
+\end{pmatrix}${0}
+'''
+
+[[snippet]]
+prefix = "cases"
+detail = "場合分け"
+math = true
+body = '''
+\begin{cases}
+	${1:値} & (${2:条件}) \\
+	${3:値} & (${4:条件})
+\end{cases}${0}
+'''
+
+[[snippet]]
+prefix = "tikz"
+detail = "TikZ の図の雛形"
+body = '''
+\begin{tikzpicture}[scale=${1:1}]
+	\draw (0,0) -- (${2:3},${3:2});
+	${0}
+\end{tikzpicture}
+'''
+
+[[snippet]]
+prefix = "center"
+detail = "製図: 一点鎖線（中心線）のスタイル定義"
+body = '''
+\tikzset{
+	中心線/.style={thin, dash pattern=on 12pt off 2pt on 2pt off 2pt},
+}
+${0}
+'''
+
+[[snippet]]
+prefix = "dim"
+detail = "製図: 矢印付きの寸法線（arrows.meta と calc が必要）"
+body = '''
+% プリアンブルに \usetikzlibrary{arrows.meta,calc} が必要
+\draw[thin] (${1:0,0}) -- ++(0,${3:-0.8});
+\draw[thin] (${2:3,0}) -- ++(0,${3:-0.8});
+\draw[thin, {Latex[length=2mm]}-{Latex[length=2mm]}] ($(${1:0,0})+(0,${3:-0.8})+(0,0.1)$) -- node[above] {${4:寸法}} ($(${2:3,0})+(0,${3:-0.8})+(0,0.1)$);
+${0}
+'''

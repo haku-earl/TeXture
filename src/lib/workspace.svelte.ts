@@ -4,6 +4,7 @@ import { EditorState, Text, Transaction, type TransactionSpec } from '@codemirro
 import { EditorView } from '@codemirror/view'
 import { ask, message, open } from '@tauri-apps/plugin-dialog'
 import { SvelteMap, SvelteSet } from 'svelte/reactivity'
+import { CompletionProject } from './editor/completion/project'
 import { problemPosition, showProblems } from './editor/diagnostics'
 import { createEditorState, DEFAULT_EDITOR_OPTIONS, type EditorOptions } from './editor/setup'
 import { minimalReplace } from './editor/textDiff'
@@ -198,6 +199,9 @@ export class Workspace {
   /** 展開しているフォルダ */
   expanded = new SvelteSet<string>()
 
+  /** 補完のもとになる文書の情報 */
+  readonly completion = new CompletionProject()
+
   /** 保存できたときに呼ばれる（保存時ビルドに使う） */
   onSaved: ((doc: Doc) => void) | null = null
   /** カーソルのある行が変わったときに呼ばれる（PDF の追従に使う） */
@@ -298,8 +302,10 @@ export class Workspace {
       return
     }
     if (!isEditable(basename(path))) return
+    // 補完は TeX のファイルだけ
+    const options = { ...this.editorOptions, completion: /\.bib$|latexmkrc$/i.test(path) ? undefined : this.completion }
     try {
-      const doc = new Doc(path, await ipc.readTextFile(path), this.editorOptions, {
+      const doc = new Doc(path, await ipc.readTextFile(path), options, {
         onChange: (d) => this.#scheduleAutoSave(d),
         onCursorLine: (d) => this.onCursorLine?.(d),
       })

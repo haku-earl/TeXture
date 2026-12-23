@@ -13,7 +13,7 @@
   import Editor from './lib/editor/Editor.svelte'
   import EditorTabs from './lib/editor/EditorTabs.svelte'
   import FileTree from './lib/files/FileTree.svelte'
-  import { onFsChange, type LoadedConfig, type Problem } from './lib/ipc'
+  import { getSnippets, onFsChange, type LoadedConfig, type Problem } from './lib/ipc'
   import PaneTabs from './lib/layout/PaneTabs.svelte'
   import { PdfController } from './lib/pdf/pdf.svelte'
   import PdfPane from './lib/pdf/PdfPane.svelte'
@@ -55,7 +55,37 @@
     // PDF が更新されたら、位置を保って読み直す
     onFinished: (e, root) => pdf.handleBuildFinished(e, root),
   })
-  ws.onSaved = (doc) => build.handleSaved(doc)
+  ws.onSaved = (doc) => {
+    refreshCompletion()
+    build.handleSaved(doc)
+  }
+
+  let completionTimer: ReturnType<typeof setTimeout> | undefined
+  /** 補完に使う文書の定義（命令・ラベル・文献など）を読み直す。続けて呼ばれたらまとめる */
+  function refreshCompletion() {
+    clearTimeout(completionTimer)
+    completionTimer = setTimeout(async () => {
+      const folder = ws.root
+      const active = ws.active
+      if (!folder || !active) return
+      // ルートファイルが決まらなければ、開いているファイルだけを読む
+      const root = await build.findRoot(active.path, false).catch(() => null)
+      const open = ws.docs.map((d) => ({ path: d.path, text: d.current.doc.toString() }))
+      const current = { path: active.path, text: active.current.doc.toString() }
+      await ws.completion.refresh(folder, root, current, open).catch(() => {})
+    }, 200)
+  }
+
+  let reportedSnippetError: string | null = null
+  /** スニペットを読み直す（起動時と、ウィンドウに戻ってきたとき）。誤りは一度だけ知らせる */
+  async function reloadSnippets() {
+    const loaded = await getSnippets()
+    ws.completion.snippets = loaded.snippets
+    if (loaded.error && loaded.error !== reportedSnippetError) {
+      message(loaded.error, { title: 'TeXture', kind: 'warning' })
+    }
+    reportedSnippetError = loaded.error
+  }
 
   const pdf = new PdfController(ws, build, { onShow: () => (rightTab = 'pdf') })
   ws.onCursorLine = (doc) => pdf.handleCursorLine(doc)
@@ -68,6 +98,7 @@
       if (shownFolder !== null && folder !== shownFolder) {
         pdf.reset()
         build.clearProblems()
+        ws.completion.clear()
       }
       shownFolder = folder
     })
@@ -76,7 +107,10 @@
   // 開いているファイルが変わったら、そのルートファイルの PDF を表示する（まだ表示していなければ）
   $effect(() => {
     const path = ws.activePath
-    if (path) untrack(() => pdf.followActive(path))
+    if (path) {
+      untrack(() => pdf.followActive(path))
+      refreshCompletion()
+    }
   })
 
   // ビルドが終わったときとファイルを開いたときに、エディタに波線を付ける
@@ -99,6 +133,7 @@
   /** 設定ファイルを読み直す（起動時と、ウィンドウに戻ってきたとき） */
   function reloadConfig() {
     build.loadConfig().catch((e) => message(String(e), { title: 'TeXture', kind: 'error' }))
+    reloadSnippets().catch((e) => message(String(e), { title: 'TeXture', kind: 'error' }))
   }
 
   // 起動時に一度だけ: 前回のフォルダを開き直し、ファイルの変更監視とウィンドウを閉じる前の確認を登録する
@@ -109,7 +144,11 @@
     window.addEventListener('focus', reloadConfig)
     ws.restoreLastFolder()
     const stopBuildEvents = build.listen()
-    const unlistenFs = onFsChange((change) => ws.handleFsChange(change))
+    const unlistenFs = onFsChange((change) => {
+      ws.handleFsChange(change)
+      // 文献管理ソフトなど、外での .bib や .tex の変更
+      if (change.paths.some((p) => /\.(tex|bib|sty|cls)$/i.test(p))) refreshCompletion()
+    })
     const unlistenClose = appWindow.onCloseRequested(async (event) => {
       const dirty = ws.docs.filter((d) => d.dirty)
       if (dirty.length === 0) return

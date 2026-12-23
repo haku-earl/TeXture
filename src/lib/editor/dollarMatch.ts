@@ -90,7 +90,7 @@ export function findPairAt(pairs: DollarPair[], pos: number): DollarPair | null 
 const MAX_SCAN_LINES = 500
 
 /** pos を含む段落（空行で区切られた範囲）を返す */
-function paragraphAround(state: EditorState, pos: number): { from: number; to: number } {
+export function paragraphAround(state: EditorState, pos: number): { from: number; to: number } {
   const doc = state.doc
   const line = doc.lineAt(pos)
   let first = line.number

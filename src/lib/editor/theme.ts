@@ -94,6 +94,44 @@ export const editorTheme = EditorView.theme(
       color: 'var(--fg)',
       border: '1px solid var(--border)',
     },
+    '.cm-tooltip.cm-tooltip-autocomplete > ul': {
+      fontFamily: 'var(--font-mono)',
+      fontSize: '13px',
+      maxHeight: '16em',
+      maxWidth: 'min(720px, 90vw)',
+    },
+    '.cm-tooltip.cm-tooltip-autocomplete > ul > li': {
+      display: 'flex',
+      padding: '2px 8px',
+    },
+    '.cm-tooltip-autocomplete ul li[aria-selected]': {
+      backgroundColor: selection,
+      color: 'var(--fg)',
+    },
+    '.cm-completionLabel': {
+      flex: 'none',
+    },
+    '.cm-completionMatchedText': {
+      textDecoration: 'none',
+      color: '#7aa2f7',
+    },
+    '.cm-completionDetail': {
+      marginLeft: 'auto',
+      paddingLeft: '2em',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      color: 'var(--fg-muted)',
+      fontStyle: 'normal',
+      fontFamily: 'var(--font-mixed)',
+    },
+    '.cm-tooltip.cm-completionInfo': {
+      whiteSpace: 'pre-wrap',
+      fontFamily: 'var(--font-mono)',
+      fontSize: '12px',
+    },
+    '.cm-snippetField': {
+      backgroundColor: 'rgba(122, 162, 247, 0.18)',
+    },
     '.cm-tooltip-lint': {
       maxWidth: '520px',
       fontFamily: 'var(--font-mixed)',

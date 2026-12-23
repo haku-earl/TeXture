@@ -1,0 +1,17 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{myboxes}[2026/12/23 自作の枠]
+\RequirePackage[most]{tcolorbox}
+
+% 注意書き
+\newtcolorbox{notice}[1][注意]{colback=red!5, colframe=red!60!black, title={#1}}
+% 証明
+\newtcolorbox{proof}{enhanced, blanker, breakable, left=4mm, borderline west={1mm}{0pt}{gray}}
+% 例（見出しを渡す）
+\DeclareTColorBox{example}{O{} m}{colback=blue!3, colframe=blue!50!black, title={例: #2}, #1}
+% 練習問題（番号付き）
+\newtcolorbox[auto counter]{training}[2][]{colback=green!5, colframe=green!40!black, title={練習 \thetcbcounter: #2}, #1}
+% 定理
+\newtcbtheorem[number within=section]{theorem}{定理}{colback=yellow!5, colframe=orange!70!black}{thm}
+
+\newtcbox{\keybox}{on line, boxsep=1pt, left=1pt, right=1pt, top=0pt, bottom=0pt}
+\newcommand{\my@internal}{外からは使えない}

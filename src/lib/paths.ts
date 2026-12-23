@@ -60,3 +60,15 @@ export function relativeTo(path: string, folder: string): string {
   const prefix = baseKey.endsWith('\\') || baseKey.endsWith('/') ? baseKey : baseKey + (key.includes('\\') ? '\\' : '/')
   return key.startsWith(prefix) ? path.slice(prefix.length) : path
 }
+
+/** `folder` から見た `path` の相対パス（TeX に書く形で、区切りは /）。ドライブが違えば絶対パス */
+export function relativePath(path: string, folder: string): string {
+  const target = path.split(SEPARATOR)
+  const base = trimTrailingSeparators(folder).split(SEPARATOR)
+  const windows = /^[A-Za-z]:/.test(path)
+  const same = (a: string, b: string) => (windows ? a.toLowerCase() === b.toLowerCase() : a === b)
+  let common = 0
+  while (common < base.length && common < target.length - 1 && same(target[common], base[common])) common++
+  if (common === 0) return target.join('/')
+  return [...base.slice(common).map(() => '..'), ...target.slice(common)].join('/')
+}
