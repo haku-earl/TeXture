@@ -18,6 +18,11 @@ hint = 'コマンド名の綴り、または必要なパッケージ（\usepacka
 show_token = true
 
 [[rule]]
+pattern = '''^Environment (?:\\@@par)?\s*undefined'''
+title = '\begin{ } に環境の名前が書かれていません'
+hint = '\begin{itemize} のように、{ } の中に名前を書いてください。'
+
+[[rule]]
 pattern = '''^Environment (.+) undefined'''
 title = '環境「$1」が定義されていません'
 hint = '環境名の綴りや、定義しているパッケージ・\newtcolorbox 等の記述を確認してください。'
@@ -31,6 +36,12 @@ hint = '\begin{$1} を書き忘れていないか、環境名の綴りが合っ�
 pattern = '''^\\begin\{(.+?)\} on input line (\d+) ended by \\end\{(.+?) ?\}'''
 title = '$2 行目の \begin{$1} が \end{$3} で閉じられています'
 hint = '\begin と \end の環境名をそろえてください。間に別の環境があるときは、その \end を忘れていないか確認してください。'
+
+# \newcommand の名前を忘れると、内部の命令の名前になる
+[[rule]]
+pattern = '''^Command \\\S*@.* already defined'''
+title = '定義する命令の名前が書かれていません'
+hint = '\newcommand{\名前}{中身} のように、最初の { } に \ から始まる名前を書いてください。'
 
 [[rule]]
 pattern = '''^Command (\\.+?) already defined'''
@@ -54,9 +65,25 @@ title = '\begin{document} より前に本文があります'
 hint = 'プリアンブルに、文章や余分な文字が入っていないか確認してください。'
 
 [[rule]]
+pattern = '''^Use of \\(?:tikz|pgf)\S* doesn't match its definition'''
+title = 'TikZ の命令の書き方が違います'
+hint = '座標の ( ) と , 、オプションの [ ]、終わりの ; が揃っているか確認してください。'
+
+# 名前に @ が付くのは、LaTeX の内部の命令
+[[rule]]
+pattern = '''^Use of (?:\\\S*@\S*|\?\?\?) doesn't match its definition'''
+title = '命令の引数の書き方が違います'
+hint = 'この行の命令の [ ] や { } が、正しく組になっているか確認してください。'
+
+[[rule]]
 pattern = '''^Use of (\\.+?) doesn't match its definition'''
 title = 'コマンド「$1」の引数の書き方が違います'
 hint = '引数の括弧の種類や数を確認してください。見出しやキャプションの中で使っているときは、前に \protect を付けると直ることがあります。'
+
+[[rule]]
+pattern = '''^Argument of \\\S*@\S* has an extra \}'''
+title = '命令の引数の途中に、余分な } があります'
+hint = 'この行の { } と [ ] が、正しく組になっているか確認してください。'
 
 [[rule]]
 pattern = '''^Argument of (\\.+?) has an extra \}'''
@@ -67,6 +94,56 @@ hint = '引数の { と } の対応を確認してください。見出しやキ
 pattern = '''^No counter [`'](.+?)' defined'''
 title = 'カウンタ「$1」が定義されていません'
 hint = 'カウンタ名の綴りを確認するか、\newcounter で定義してください。'
+
+[[rule]]
+pattern = '''^You can't use [`'].+' after \\the'''
+title = '番号や長さを表示しようとしましたが、値がありません'
+hint = '多くは前のエラーの影響です。先に出ているエラーから直してください。'
+
+[[rule]]
+pattern = '''^Missing control sequence inserted'''
+title = '命令の名前が必要なところに、別のものが書かれています'
+hint = '\newcommand{\名前} や \renewcommand{\名前} のように、\ から始まる名前を書いてください。'
+
+[[rule]]
+pattern = '''^Illegal parameter number in definition of'''
+title = '定義の中の # の番号が正しくありません'
+hint = '\newcommand{\名前}[引数の数]{…} の [ ] に、使っている #1, #2 … の数を書いてください。この行より前の定義で ] や } を忘れていないかも確認してください。'
+
+[[rule]]
+pattern = '''^You already have nine parameters'''
+title = '引数は 9 個までしか使えません'
+hint = '\newcommand の [ ] に書いた引数の数を確認してください。'
+
+[[rule]]
+pattern = '''^(?:Missing|Extra) \\?endcsname'''
+title = '名前を書くところに、使えないものがあります'
+hint = '\begin{ }・\ref{ }・\label{ }・\cite{ } などの { } の中に、余分な命令や改行が無いか確認してください。{ } を忘れたときにも出ます。'
+
+[[rule]]
+pattern = '''^Missing \(empty\) default label'''
+title = '文書クラスかパッケージの名前が書かれていません'
+hint = '\documentclass{ } と \usepackage{ } の { } の中に名前があるか確認してください。'
+
+[[rule]]
+pattern = '''^\\usepackage before \\documentclass'''
+title = '\documentclass より前に \usepackage があります'
+hint = '\documentclass[…]{…} を文書の最初に書いてください。書いてある場合は、綴りと [ ]、{ } を確認してください。'
+
+[[rule]]
+pattern = '''^The font size command \\normalsize is not defined'''
+title = '文書クラスを読み込めていません'
+hint = '最初の \documentclass[…]{jsarticle} の綴りと、[ ]、{ } を確認してください。これを直すと、ほかのエラーも消えることがあります。'
+
+[[rule]]
+pattern = '''^Not two-byte family'''
+title = '和文のフォントが用意されていません'
+hint = '文書クラスを読み込めていないときに出ます。\documentclass の行を確認してください。'
+
+[[rule]]
+pattern = '''^Incomplete \\(\S+?); all text was ignored after line (\d+)'''
+title = '$2 行目から後ろが読み飛ばされました'
+hint = '$2 行目の命令で、{ } や [ ] を忘れていないか確認してください。\if… を使っているときは、\fi があるかも確認してください。'
 
 [[rule]]
 pattern = '''^You can't use [`'](.+?)' in (.+?) mode'''
@@ -113,6 +190,11 @@ hint = '数式の中でさらに \( や \[ を始めていないか、\) や \] 
 # ---- 括弧の対応 ----
 
 [[rule]]
+pattern = '''^Missing \$\$ inserted'''
+title = '別行立ての数式が正しく閉じられていません'
+hint = '数式の環境の \end や、\] があるか確認してください。'
+
+[[rule]]
 pattern = '''^Missing \} inserted'''
 title = '閉じ括弧 } が足りません'
 hint = 'この行までの { と } の対応を確認してください。'
@@ -143,6 +225,27 @@ title = '余分な \end があります'
 hint = '\begin と \end、{ と } の対応を確認してください。'
 
 [[rule]]
+pattern = '''^Extra \\end([a-z]+\*?)\.?$'''
+title = '余分な \end{$1} があります'
+hint = '対応する \begin{$1} があるか確認してください。'
+
+[[rule]]
+pattern = '''^Missing argument of (.+)$'''
+title = '「$1」の引数が足りません'
+hint = '「$1」の後ろに、必要な { } を書いてください。{ } があるときは、数が足りているか確認してください。'
+
+[[rule]]
+pattern = '''^Paragraph ended before \\((?:x?x?align(?:at)?|flalign|gather|multline)\*?) was complete'''
+title = '$1 環境の中に空行があります'
+hint = '数式の環境の中に空行は書けません。空行を消すか、空行の先頭に % を書いてください。'
+
+# 名前に @ が付くのは、LaTeX の内部の命令
+[[rule]]
+pattern = '''^Paragraph ended before \\\S*@\S* was complete'''
+title = '引数が閉じられないまま、段落が終わりました'
+hint = 'この空行より前の命令に、{ } の書き忘れや } の閉じ忘れがないか確認してください。'
+
+[[rule]]
 pattern = '''^Paragraph ended before (\\.+?) was complete'''
 title = '「$1」の引数が閉じられないまま、段落が終わりました'
 hint = 'この空行より前に } の閉じ忘れがないか確認してください。数式の環境の中に空行があるときも、このエラーになります。'
@@ -168,6 +271,56 @@ title = 'コマンドの引数の中では \verb を使えません'
 hint = '\texttt{...} を使うか、\verb をコマンドの外に出してください。'
 
 # ---- 表・箇条書き ----
+
+[[rule]]
+pattern = '''^Missing \\cr inserted'''
+title = '表や数式の環境が閉じられていません'
+hint = '\end{tabular} や \end{align} などがあるか、綴りが正しいか確認してください。'
+
+[[rule]]
+pattern = '''^Misplaced \\span'''
+title = '\multicolumn をここでは使えません'
+hint = '\multicolumn は、表の中の、行の始めか & のすぐ後ろに書いてください。'
+
+[[rule]]
+pattern = '''^Missing # inserted in alignment preamble'''
+title = '表の列の指定が正しくありません'
+hint = '\begin{tabular}{lcr} のように、列の数だけ l, c, r を書いてください。'
+
+[[rule]]
+pattern = '''^Missing p-arg in array arg'''
+title = '表の列の指定 p に、幅が書かれていません'
+hint = 'p{3cm} のように幅を書いてください。'
+
+[[rule]]
+pattern = '''^\\caption outside float'''
+title = '\caption が、図や表の環境の外にあります'
+hint = '\begin{figure} … \end{figure} か \begin{table} … \end{table} の中に書いてください。'
+
+[[rule]]
+pattern = '''^Unknown float option [`'](.*)'\.?'''
+title = '図や表の位置の指定が正しくありません'
+hint = '[htbp] のように、h・t・b・p・H・! の組み合わせで書いてください。] の閉じ忘れも確認してください。'
+
+[[rule]]
+pattern = '''^Float\(s\) lost'''
+title = '配置できない図や表がありました'
+hint = '図や表の環境が、別の環境や \parbox などの中に入っていないか、\begin と \end の順番が正しいか確認してください。'
+
+[[rule]]
+pattern = '''^Not allowed in LR mode'''
+title = '改行できない場所では使えない命令です'
+hint = '\mbox や表の l・c・r の列の中では、箇条書きやプログラムの環境は使えません。前の行の ] や } の閉じ忘れでも出ます。'
+
+[[rule]]
+pattern = '''^Empty `thebibliography' environment'''
+title = '参考文献の一覧が空です'
+hint = '\begin{thebibliography} の中に、\bibitem{キー} で始まる文献を書いてください。'
+
+[[rule]]
+pattern = '''^Text dropped after begin of listing'''
+title = '\begin{lstlisting} と同じ行に書いた文字は、出力されません'
+hint = 'オプションは [ ] で囲んでください。プログラムは次の行から書きます。'
 
 [[rule]]
 pattern = '''^Extra alignment tab has been changed to \\cr'''
@@ -210,6 +363,26 @@ title = '図や表の環境を、ここでは使えません'
 hint = 'figure や table は、minipage や枠（\fbox など）の中に入れられません。'
 
 # ---- ファイル・パッケージ ----
+
+[[rule]]
+pattern = '''^File [`']' not found'''
+title = 'ファイルの名前が書かれていません'
+hint = '{ } の中にファイル名を書いてください。'
+
+[[rule]]
+pattern = '''^File [`']\.(?:cls|sty)' not found'''
+title = '文書クラスかパッケージの名前が書かれていません'
+hint = '\documentclass{ } と \usepackage{ } の { } の中に名前があるか確認してください。'
+
+[[rule]]
+pattern = '''^I can't find file [`'](.+?\.aux)'''
+title = '中間ファイル「$1」を読めません'
+hint = '前のエラーの影響です。先に出ているエラーから直してください。'
+
+[[rule]]
+pattern = '''^I can't find file [`'](.+?)'\.?'''
+title = 'ファイル「$1」が見つかりません'
+hint = '名前の綴りと、ファイルの場所を確認してください。'
 
 [[rule]]
 pattern = '''^File [`'](.+?)\.sty' not found'''
@@ -268,10 +441,36 @@ pattern = '''^(?:Text line contains an )?invalid character'''
 title = '使えない文字（制御文字など）が入っています'
 hint = 'この行を打ち直してください。ほかのアプリから貼り付けた文字に、見えない文字が混ざっていることがあります。'
 
+# TikZ の図の中では、文字は node の中のものだけが描かれる
+[[rule]]
+pattern = '''^Missing character: .* in font nullfont'''
+title = 'TikZ の図の中に、描かれない文字があります'
+hint = '\draw などの命令の外に、余分な文字が無いか確認してください。\draw の書き忘れや、; の位置の間違いでも出ます。'
+
 [[rule]]
 pattern = '''^Missing character: There is no (.+?) (?:\(.+?\) )?in font (.+?)!?$'''
 title = '文字「$1」がフォントに無いため、出力されません'
 hint = '使っているフォント: $2。別の書き方にするか、その文字を含むフォントを使ってください。'
+
+# dvipdfmx の警告の続き（場所の説明）
+[[rule]]
+pattern = '''^>> '''
+skip = true
+
+[[rule]]
+pattern = '''^(?:Unknown token |Unparsed material at end of special|Interpreting PS code failed|Interpreting special command ps:)'''
+title = '図や画像が、dvipdfmx 用に作られていません'
+hint = '\documentclass[uplatex,dvipdfmx]{…} のように、オプションに dvipdfmx を書いてください。このままでは、図や画像が正しく出ません。'
+
+[[rule]]
+pattern = '''^(?:Color stack underflow|Unbalenced q/Q nesting|Interpreting special command (?:push|pop) \(color\))'''
+title = '色や図の指定の、始まりと終わりが合っていません'
+hint = '多くは前のエラーの影響です。ほかにエラーが無ければ、\color や \textcolor の { } を確認してください。'
+
+[[rule]]
+pattern = '''^No glyph for (.+)$'''
+title = '文字「$1」がフォントに無いため、PDF に出力されません'
+hint = '絵文字は、\usepackage{bxcoloremoji} を書いて \coloremoji{$1} とすれば出力できます。ほかの文字は、その文字を持つフォントに切り替えてください。'
 
 [[rule]]
 pattern = '''^No character mapping available'''
@@ -296,6 +495,16 @@ hint = 'ほかのアプリ（Acrobat など）で PDF を開いていたら、�
 # ---- 寸法・数 ----
 
 [[rule]]
+pattern = '''^Infinite glue shrinkage found'''
+title = 'いくらでも縮む空白が、本文の中で使われています'
+hint = '図の環境（tikzpicture など）の \begin の綴りと、\hss や \hskip の使い方を確認してください。'
+
+[[rule]]
+pattern = '''^Missing = inserted for'''
+title = '数を比べる条件に、=, <, > のどれかが必要です'
+hint = '\ifnum や \ifdim の書き方を確認してください。使っていないときは、前のエラーの影響です。'
+
+[[rule]]
 pattern = '''^Illegal unit of measure'''
 title = '長さの単位がありません'
 hint = '10pt、5mm、2zw のように、数の後に単位を付けてください。'
@@ -315,12 +524,33 @@ pattern = '''^(?:Arithmetic overflow|Number too big)'''
 title = '数が大きすぎて計算できません'
 hint = 'TikZ や pgfplots では、座標や縮尺を小さくしてください。'
 
+# 前のエラーで、TeX の状態がおかしくなったときに出るもの
+[[rule]]
+pattern = '''^(?:Improper |Incompatible |Corrupted NFSS tables)'''
+title = '前のエラーの影響で、処理が乱れています'
+hint = '先に出ているエラーから直してください。'
+
 # ---- パッケージのエラー ----
 
 [[rule]]
-pattern = '''^Undefined color [`'](.+?)'\.?'''
+pattern = '''^Undefined color [`'](.*?)'\.?$'''
 title = '色「$1」が定義されていません'
 hint = '色の名前の綴りを確認するか、\definecolor で定義してください。'
+
+[[rule]]
+pattern = '''^A node must have a \(possibly empty\) label text'''
+title = 'TikZ の node に、文字の { } がありません'
+hint = 'node[right] {文字} のように書いてください。文字が要らないときも {} を付けます。'
+
+[[rule]]
+pattern = '''^Unknown arrow tip kind [`'](.*?)'\.?'''
+title = 'TikZ の矢印の形が正しくありません'
+hint = '[->] のように書いてください。( ) の対応も確認してください。特別な形の矢印には \usetikzlibrary{arrows.meta} が必要です。'
+
+[[rule]]
+pattern = '''^Unknown (?:operator|function) [`'](.+?)' '''
+title = '座標や長さの計算の書き方が正しくありません'
+hint = '( ) と , が正しく組になっているか、計算の式に余分な文字が無いか確認してください。'
 
 [[rule]]
 pattern = '''^Giving up on this path\. Did you forget a semicolon'''
@@ -355,6 +585,11 @@ hint = '$ や equation の中に入れ子にしないでください。中で位
 # ---- 中断 ----
 
 [[rule]]
+pattern = '''^No pages of output'''
+title = '本文が空のため、PDF が作られませんでした'
+hint = '\begin{document} と \end{document} の間に、本文を書いてください。'
+
+[[rule]]
 pattern = '''^No \\end\{document\}'''
 title = '\end{document} がありません'
 hint = '文書の最後に \end{document} を書いてください。'
@@ -385,12 +620,17 @@ title = 'ルートファイル「$1」が見つかりません'
 # ---- 参照・引用の警告 ----
 
 [[rule]]
-pattern = '''^Reference [`'](.+?)' on page \S+ undefined'''
+pattern = '''^(Reference|Citation) [`']\s*' on page \S*\s*undefined'''
+title = '\ref か \cite の { } が空です'
+hint = '参照するラベルか、文献のキーを { } の中に書いてください。'
+
+[[rule]]
+pattern = '''^Reference [`'](.+?)' on page \S*\s*undefined'''
 title = '参照先のラベル「$1」がありません'
 hint = 'ラベルの綴りと、\label{$1} があるかを確認してください。'
 
 [[rule]]
-pattern = '''^Citation [`'](.+?)' on page \S+ undefined'''
+pattern = '''^Citation [`'](.+?)' on page \S*\s*undefined'''
 title = '文献「$1」がありません'
 hint = '文献のキーの綴りと、.bib ファイルまたは \bibitem に「$1」があるかを確認してください。'
 
@@ -415,7 +655,7 @@ hint = '\cite で引用した文献が .bib ファイルにあるか確認して
 # ---- フォント・配置の警告 ----
 
 [[rule]]
-pattern = '''^Font shape [`'](.+?)' in size <(.+?)> not available'''
+pattern = '''^Font shape [`'](.+?)' in size <(.*?)> not available'''
 title = 'フォント「$1」に大きさ $2 が無いため、近い大きさで代用します'
 hint = '見た目に問題が無ければ、そのままで構いません。'
 

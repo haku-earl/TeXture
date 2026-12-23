@@ -1,0 +1,18 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "empty-document.tex",
+    "line": 2,
+    "title": "本文が空のため、PDF が作られませんでした",
+    "hint": "\\begin{document} と \\end{document} の間に、本文を書いてください。",
+    "token": null,
+    "near": null,
+    "raw": "No pages of output.",
+    "untranslated": false
+  }
+]

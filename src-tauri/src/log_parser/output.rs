@@ -19,6 +19,14 @@ static BIBTEX_START: LazyLock<Regex> =
 static MISSING_IMAGE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"Could not find file: (.+)$").unwrap());
 
+/// dvips 用の命令（PostScript）。dvipdfmx は読めない
+static POSTSCRIPT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:Unknown token |Unparsed material at end of special|Interpreting PS code failed|Interpreting special command ps:)").unwrap()
+});
+static INPUT_CODE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"No character mapping[\s\S]*UTF16[\s\S]*input str: <([0-9a-f]+)>").unwrap()
+});
+
 static DATABASE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^Database file #\d+: (.+)$").unwrap());
 /// BibTeX のメッセージに書かれた文献のキー（「empty title in key」「… for entry key」など）。
@@ -38,6 +46,16 @@ static BIBTEX_CITATION: LazyLock<Regex> =
 
 /// 失敗の理由が分からないときに見せる、出力の終わりの行数
 const TAIL_LINES: usize = 15;
+
+/// フォントに無い文字の UTF-16 のバイト列。dvipdfmx は最後の 1 バイトを落とすことがあり、
+/// 1 バイトだけでは文字を絞れない
+fn character_code(raw: &str) -> Option<Vec<u8>> {
+    let hex = &INPUT_CODE.captures(raw)?[1];
+    let code: Vec<u8> = (0..hex.len() / 2)
+        .filter_map(|i| u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).ok())
+        .collect();
+    (code.len() >= 2).then_some(code)
+}
 
 fn message(severity: Severity, source: &str, text: &str, raw: String) -> Message {
     Message {
@@ -150,7 +168,13 @@ pub fn parse(output: &[String]) -> Parsed {
             let mut m = message(severity, &c[1], &c[3], output[start..i].join("\n"));
             m.search = MISSING_IMAGE
                 .captures(&m.text)
-                .map(|c| Search::File(c[1].to_string()));
+                .map(|c| Search::File(c[1].to_string()))
+                .or_else(|| character_code(&m.raw).map(Search::Character))
+                .or_else(|| {
+                    POSTSCRIPT
+                        .is_match(&m.text)
+                        .then_some(Search::Command("\\documentclass"))
+                });
             found.push(m);
         } else if let Some((m, end)) = bibtex(output, i - 1) {
             i = end;

@@ -24,13 +24,16 @@ regex!(
 regex!(CONTEXT_LINE, r"^l\.(\d+) (.*)$");
 regex!(
     PREFIXED_ERROR,
-    r"^(?:(LaTeX3?)|(?:Package|Class|Module) (\S+)) Error: (.*)$"
+    r"^(?:(LaTeX3?)(?: \w+)?|(?:Package|Class|Module) (\S+(?: \S+){0,2})) Error: (.*)$"
 );
 regex!(
     WARNING,
     r"^(?:(LaTeX3?)|(?:Package|Class|Module) (\S+)|(LaTeX Font)|(pdfTeX|LuaTeX|XeTeX)) [Ww]arning(?: \([^)]*\))?: (.*)$"
 );
-regex!(CONTINUATION, r"^(?:\([^()\s]+\)\s+|\s{10,})(\S.*)$");
+regex!(
+    CONTINUATION,
+    r"^(?:\([^()\s]+(?: [^()\s]+){0,2}\)\s+|\s{10,})(\S.*)$"
+);
 regex!(INPUT_LINE, r"\s*on input line (\d+)\.?$");
 regex!(
     BOX,
@@ -42,6 +45,8 @@ regex!(
     INFO,
     r"^(?:LaTeX|LaTeX Font|LaTeX3|(?:Package|Class|Module) \S+) Info: "
 );
+regex!(IGNORED_AFTER, r"^Incomplete .* ignored after line (\d+)");
+regex!(MISSING_TITLE, r"^No \\(?:title|author) given");
 regex!(NOT_FOUND, r"^File [`'](.+?)' not found");
 regex!(LABEL, r"^Label [`'](.+)' multiply defined");
 
@@ -61,6 +66,26 @@ pub fn parse(log: &[u8]) -> Parsed {
         runaway: None,
     };
     parser.run();
+    // 本文が空だと、エラーは無いのに PDF ができない
+    if lines.iter().any(|l| l.starts_with("No pages of output"))
+        && !parser
+            .messages
+            .iter()
+            .any(|m| m.severity == Severity::Error)
+    {
+        let text = "No pages of output.";
+        parser.messages.push(Message {
+            severity: Severity::Error,
+            source: "TeX".to_string(),
+            files: Vec::new(),
+            line: None,
+            text: text.to_string(),
+            token: None,
+            near: None,
+            raw: text.to_string(),
+            search: Some(Search::Command("\\begin{document}")),
+        });
+    }
     Parsed {
         messages: parser.messages,
         inputs: parser.inputs,
@@ -136,7 +161,7 @@ struct Parser<'a> {
     stack: Vec<Option<String>>,
     inputs: Vec<String>,
     messages: Vec<Message>,
-    /// `Runaway argument?` の次の行（閉じ忘れた引数の中身）
+    /// `Runaway argument?` の次の行（閉じ忘れた引数の中身）。引数が何も無ければ空
     runaway: Option<String>,
 }
 
@@ -166,8 +191,10 @@ impl Parser<'_> {
                 self.push(Severity::Warning, "TeX", line, None, line.clone());
                 i += 1;
             } else if line.starts_with("Runaway ") {
-                self.runaway = self.lines.get(i + 1).cloned();
-                i += 2;
+                // 引数が何も無ければ、中身の行は無く、すぐにエラーが続く
+                let argument = self.lines.get(i + 1).filter(|l| !is_error(l));
+                i += if argument.is_some() { 2 } else { 1 };
+                self.runaway = Some(argument.cloned().unwrap_or_default());
             } else if INFO.is_match(line) {
                 // 説明の文章の括弧を数えない
                 i += 1;
@@ -226,7 +253,12 @@ impl Parser<'_> {
     ) {
         let search = LABEL
             .captures(text)
-            .map(|c| Search::Label(c[1].to_string()));
+            .map(|c| Search::Label(c[1].to_string()))
+            .or_else(|| {
+                MISSING_TITLE
+                    .is_match(text)
+                    .then_some(Search::Command("\\maketitle"))
+            });
         self.messages.push(Message {
             severity,
             source: source.to_string(),
@@ -275,7 +307,7 @@ impl Parser<'_> {
         let mut end = i;
         while i < limit {
             let l = &self.lines[i];
-            if i > start && (FILE_LINE_ERROR.is_match(l) || l.starts_with("! ")) {
+            if i > start && is_error(l) {
                 break;
             }
             if let Some(c) = CONTEXT_LINE.captures(l) {
@@ -312,9 +344,18 @@ impl Parser<'_> {
 
         let search = match NOT_FOUND.captures(&text) {
             Some(c) => Some(Search::File(c[1].to_string())),
-            None => self.runaway.take().map(Search::Argument),
+            None => self.runaway.take().map(|argument| {
+                if argument.is_empty() {
+                    Search::MissingArgument
+                } else {
+                    Search::Argument(argument)
+                }
+            }),
         };
         self.runaway = None;
+        let ignored_after = IGNORED_AFTER
+            .captures(&text)
+            .and_then(|c| c[1].parse().ok());
         let mut files = self.open_files();
         if let Some(file) = file.or(context_file)
             && files.last() != Some(&file)
@@ -325,7 +366,7 @@ impl Parser<'_> {
             severity: Severity::Error,
             source,
             files,
-            line: line.or(context_line),
+            line: line.or(context_line).or(ignored_after),
             text,
             token,
             near: near.filter(|n| !n.trim().is_empty()),
@@ -380,6 +421,10 @@ impl Parser<'_> {
         );
         i
     }
+}
+
+fn is_error(line: &str) -> bool {
+    FILE_LINE_ERROR.is_match(line) || line.starts_with("! ")
 }
 
 fn trim_lines(lines: &[String]) -> String {

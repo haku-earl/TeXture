@@ -3,7 +3,9 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
+use regex::Regex;
 use serde::Serialize;
 
 use super::{Message, Severity};
@@ -14,6 +16,10 @@ use crate::project::normalize;
 pub enum Search {
     /// 閉じ忘れた引数の中身（`Runaway argument?` の次の行）
     Argument(String),
+    /// 文字の UTF-16 のバイト列の始まり
+    Character(Vec<u8>),
+    /// 引数の書かれていない命令（エラーは、その後の空行で起きる）
+    MissingArgument,
     /// 重複したラベルの名前
     Label(String),
     /// 見つからなかったファイルやパッケージの名前
@@ -30,6 +36,8 @@ pub enum Search {
 const GENERATED: [&str; 6] = ["aux", "toc", "lof", "lot", "out", "bbl"];
 /// 引数の中身を探すときに使う文字数（長いものから試す）
 const ARGUMENT_LENGTHS: std::ops::RangeInclusive<usize> = 3..=20;
+static COMMAND: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\\(?:begin\{[^{}]*\}|[\p{L}@]+\*?)").unwrap());
 
 pub fn locate(messages: Vec<Message>, inputs: &[String], cwd: &Path) -> Vec<Located> {
     let mut sources = Sources {
@@ -92,6 +100,11 @@ fn place(m: &mut Message, sources: &mut Sources, cwd: &Path) -> Place {
     if m.line.is_none() && m.search.is_none() && !m.files.is_empty() {
         m.search = Some(Search::File(m.source.clone()));
     }
+    if let Some(Search::Character(code)) = &m.search
+        && let Some(c) = sources.character(code)
+    {
+        m.text = format!("No glyph for {c}");
+    }
     if m.line.is_none()
         && let Some((file, line)) = m.search.as_ref().and_then(|s| sources.find(s))
     {
@@ -100,7 +113,29 @@ fn place(m: &mut Message, sources: &mut Sources, cwd: &Path) -> Place {
             line: Some(line),
         };
     }
-    match own.map(|i| absolute(cwd, &m.files[i])) {
+    let file = own.map(|i| absolute(cwd, &m.files[i]));
+    if m.search == Some(Search::MissingArgument)
+        && let Some(file) = &file
+        // ファイルの終わりで起きたエラーには、行番号が無い
+        && let Some(line) = m.line.or_else(|| last_line(file))
+        && let Some((line, command)) = sources.command_before(file, line)
+    {
+        m.text = format!("Missing argument of {command}");
+        m.near = None;
+        m.token = Some(command);
+        m.line = Some(line);
+    }
+    // 自動で作られるファイルの中のエラーは、それを読み込む命令の行を示す
+    if let Some(command) = file.as_deref().and_then(reader)
+        && let Some((file, line)) = sources.find(&Search::Command(command))
+    {
+        m.near = None;
+        return Place {
+            file: Some(file),
+            line: Some(line),
+        };
+    }
+    match file {
         Some(file) if !is_generated(&file) => Place {
             file: Some(file),
             line: m.line,
@@ -119,6 +154,17 @@ fn last_line(path: &Path) -> Option<u32> {
 /// ログに書かれたファイル名を絶対パスにする
 fn absolute(cwd: &Path, file: &str) -> PathBuf {
     normalize(&cwd.join(file))
+}
+
+/// 自動で作られるファイルを読み込む命令
+fn reader(path: &Path) -> Option<&'static str> {
+    match path.extension()?.to_str()? {
+        "bbl" => Some("\\bibliography{"),
+        "toc" => Some("\\tableofcontents"),
+        "lof" => Some("\\listoffigures"),
+        "lot" => Some("\\listoftables"),
+        _ => None,
+    }
 }
 
 fn is_generated(path: &Path) -> bool {
@@ -148,7 +194,13 @@ impl Sources {
                 let stem = Path::new(name).with_extension("");
                 self.first(|l| in_braces(l, name))
                     .or_else(|| self.first(|l| in_braces(l, &stem.to_string_lossy())))
+                    // 名前の書き方が違うときは、\documentclass の行を示す
+                    .or_else(|| {
+                        self.first(|l| name.ends_with(".cls") && l.contains("\\documentclass"))
+                    })
             }
+            Search::Character(code) => self.first(|l| l.chars().any(|c| has_code(c, code))),
+            Search::MissingArgument => None,
             Search::Argument(text) => {
                 let start = argument_start(text);
                 ARGUMENT_LENGTHS
@@ -163,6 +215,26 @@ impl Sources {
                     })
             }
         }
+    }
+
+    /// 文字コードの始まりが合う最初の文字
+    fn character(&mut self, code: &[u8]) -> Option<char> {
+        self.load();
+        self.files
+            .iter()
+            .flat_map(|f| &self.lines[f])
+            .flat_map(|l| l.chars())
+            .find(|&c| has_code(c, code))
+    }
+
+    /// `line` 行目までの、空でない最後の行と、その行の最後の命令（`\begin` は環境の名前も付ける）
+    fn command_before(&mut self, file: &Path, line: u32) -> Option<(u32, String)> {
+        self.load();
+        let lines = self.lines.get(file)?;
+        let end = lines.len().min(line as usize);
+        let i = lines[..end].iter().rposition(|l| !l.trim().is_empty())?;
+        let command = COMMAND.find_iter(&lines[i]).last()?;
+        Some((i as u32 + 1, command.as_str().to_string()))
     }
 
     fn load(&mut self) {
@@ -216,6 +288,15 @@ fn in_braces(line: &str, name: &str) -> bool {
             .split(',')
             .any(|item| item.trim().trim_start_matches("./") == name)
     })
+}
+
+fn has_code(c: char, code: &[u8]) -> bool {
+    let utf16: Vec<u8> = c
+        .encode_utf16(&mut [0; 2])
+        .iter()
+        .flat_map(|u| u.to_be_bytes())
+        .collect();
+    utf16.starts_with(code)
 }
 
 /// `@article{key,` のように、文献の項目が始まる行か（BibTeX はキーの大文字と小文字を区別しない）

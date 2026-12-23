@@ -1,0 +1,126 @@
+---
+source: src/log_parser/tests.rs
+expression: analyze_fixture(&name)
+---
+[
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-argument.tex",
+    "line": 3,
+    "title": "「\\vspace」の引数が足りません",
+    "hint": "「\\vspace」の後ろに、必要な { } を書いてください。{ } があるときは、数が足りているか確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "./missing-argument.tex:4: Paragraph ended before \\@vspace was complete.\n<to be read again>\n                   \\par\nl.4\n\nI suspect you've forgotten a `}', causing me to apply this\ncontrol sequence to too much text. How can we recover?\nMy plan is to forget the whole thing and hope for the best.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-argument.tex",
+    "line": 5,
+    "title": "「\\setcounter」の引数が足りません",
+    "hint": "「\\setcounter」の後ろに、必要な { } を書いてください。{ } があるときは、数が足りているか確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "./missing-argument.tex:6: Paragraph ended before \\setcounter was complete.\n<to be read again>\n                   \\par\nl.6\n\nI suspect you've forgotten a `}', causing me to apply this\ncontrol sequence to too much text. How can we recover?\nMy plan is to forget the whole thing and hope for the best.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-argument.tex",
+    "line": 7,
+    "title": "「\\ref」の引数が足りません",
+    "hint": "「\\ref」の後ろに、必要な { } を書いてください。{ } があるときは、数が足りているか確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "./missing-argument.tex:8: Paragraph ended before \\@kernel@ref was complete.\n<to be read again>\n                   \\par\nl.8\n\nI suspect you've forgotten a `}', causing me to apply this\ncontrol sequence to too much text. How can we recover?\nMy plan is to forget the whole thing and hope for the best.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-argument.tex",
+    "line": 9,
+    "title": "「\\cite」の引数が足りません",
+    "hint": "「\\cite」の後ろに、必要な { } を書いてください。{ } があるときは、数が足りているか確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "./missing-argument.tex:10: Paragraph ended before \\@citex@checkblank was complete.\n<to be read again>\n                   \\par\nl.10\n\nI suspect you've forgotten a `}', causing me to apply this\ncontrol sequence to too much text. How can we recover?\nMy plan is to forget the whole thing and hope for the best.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-argument.tex",
+    "line": 11,
+    "title": "「\\hspace」の引数が足りません",
+    "hint": "「\\hspace」の後ろに、必要な { } を書いてください。{ } があるときは、数が足りているか確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "./missing-argument.tex:12: Paragraph ended before \\@hspace was complete.\n<to be read again>\n                   \\par\nl.12\n\nI suspect you've forgotten a `}', causing me to apply this\ncontrol sequence to too much text. How can we recover?\nMy plan is to forget the whole thing and hope for the best.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-argument.tex",
+    "line": 13,
+    "title": "「\\begin{tabular}」の引数が足りません",
+    "hint": "「\\begin{tabular}」の後ろに、必要な { } を書いてください。{ } があるときは、数が足りているか確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "./missing-argument.tex:14: Paragraph ended before \\@array was complete.\n<to be read again>\n                   \\par\nl.14\n\nI suspect you've forgotten a `}', causing me to apply this\ncontrol sequence to too much text. How can we recover?\nMy plan is to forget the whole thing and hope for the best.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-argument.tex",
+    "line": 14,
+    "title": "数式モードの外で数式用の記号が使われています",
+    "hint": "_ や ^ や \\alpha などは $...$ の中で使ってください。$ の閉じ忘れや、数式の環境の中の空行も確認してください。",
+    "token": null,
+    "near": null,
+    "raw": "./missing-argument.tex:14: Missing $ inserted.\n<inserted text>\n                $\nl.14\n\nI've inserted a begin-math/end-math symbol since I think\nyou left one out. Proceed, with fingers crossed.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-argument.tex",
+    "line": 15,
+    "title": "表や数式の区切りの位置が正しくありません",
+    "hint": "\\hline や \\\\ の位置、直前の行の \\\\ の書き忘れを確認してください。直前のエラーが原因のこともあります。",
+    "token": null,
+    "near": "\\end{tabular}",
+    "raw": "./missing-argument.tex:15: Misplaced \\crcr.\n\\endtabular ->\\crcr\n                    \\egroup \\egroup $\\egroup \\null\nl.15 \\end{tabular}\n\nI can't figure out why you would want to use a tab mark\nor \\cr or \\span just now. If something like a right brace\nup above has ended a previous alignment prematurely,\nyou're probably due for more error messages, and you\nmight try typing `S' now just to see what is salvageable.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-argument.tex",
+    "line": 15,
+    "title": "余分な } があるか、数式や環境が閉じられていません",
+    "hint": "この行の { と } の対応と、$ や \\right の閉じ忘れを確認してください。",
+    "token": null,
+    "near": "\\end{tabular}",
+    "raw": "./missing-argument.tex:15: Extra }, or forgotten \\endgroup.\n\\endtabular ->\\crcr \\egroup \\egroup\n                                    $\\egroup \\null\nl.15 \\end{tabular}\n\nI've deleted a group-closing symbol because it seems to be\nspurious, as in `$x}$'. But perhaps the } is legitimate and\nyou forgot something else, as in `\\hbox{$x}'. In such cases\nthe way to recover is to insert both the forgotten and the\ndeleted material, e.g., by typing `I$}'.",
+    "untranslated": false
+  },
+  {
+    "severity": "error",
+    "source": "TeX",
+    "file": "missing-argument.tex",
+    "line": 15,
+    "title": "数式モードの外で数式用の記号が使われています",
+    "hint": "_ や ^ や \\alpha などは $...$ の中で使ってください。$ の閉じ忘れや、数式の環境の中の空行も確認してください。",
+    "token": null,
+    "near": "\\end{tabular}",
+    "raw": "./missing-argument.tex:15: Missing $ inserted.\n<inserted text>\n                $\nl.15 \\end{tabular}\n\nI've inserted something that you may have forgotten.\n(See the <inserted text> above.)\nWith luck, this will get me unwedged. But if you\nreally didn't forget anything, try typing `2' now; then\nmy insertion and my current dilemma will both disappear.",
+    "untranslated": false
+  }
+]

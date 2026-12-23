@@ -159,10 +159,113 @@ fn 見本の文書のメッセージはすべて辞書にある() {
     for name in log_names() {
         for p in analyze_fixture(&name) {
             assert!(!p.untranslated, "{name}: {}", p.title);
-            // 行が分からないのは、dvipdfmx の「フォントに無い文字」だけ
-            assert!(p.line.is_some() || p.source == "dvipdfmx", "{name}: {p:?}");
+            assert!(p.line.is_some(), "{name}: {p:?}");
         }
     }
+}
+
+/// ログに書かれたエラーを、1 つも読み落とさない
+#[test]
+fn エラーの行はすべて読み取る() {
+    let head = regex::Regex::new(r"^(?:\./[^:]+:\d+: |! )").unwrap();
+    for name in log_names() {
+        let log = std::fs::read(fixtures().join("logs").join(format!("{name}.log"))).unwrap();
+        let messages = tex_log::parse(&log).messages;
+        for line in String::from_utf8_lossy(&log).lines() {
+            if head.is_match(line) && !line.contains("==> Fatal error") {
+                let found = messages.iter().any(|m| m.raw.contains(line.trim_end()));
+                assert!(found, "{name}: {line}");
+            }
+        }
+    }
+}
+
+/// 引数を書き忘れると、`Runaway argument?` のすぐ次の行がエラーになる。空行ではなく、その命令の行を示す
+#[test]
+fn 引数の書き忘れ() {
+    let problems = analyze_fixture("missing-argument");
+    let missing: Vec<_> = problems
+        .iter()
+        .filter(|p| p.title.contains("の引数が足りません"))
+        .map(|p| (p.title.split('」').next().unwrap(), p.line))
+        .collect();
+    assert_eq!(
+        missing,
+        [
+            ("「\\vspace", Some(3)),
+            ("「\\setcounter", Some(5)),
+            ("「\\ref", Some(7)),
+            ("「\\cite", Some(9)),
+            ("「\\hspace", Some(11)),
+            ("「\\begin{tabular}", Some(13)),
+        ]
+    );
+}
+
+#[test]
+fn 本文が空の文書() {
+    let problems = analyze_fixture("empty-document");
+    assert_eq!(
+        titles(&problems),
+        ["本文が空のため、PDF が作られませんでした"]
+    );
+    assert_eq!(problems[0].line, Some(2));
+}
+
+/// dvipdfmx は文字コードの最後の 1 バイトを落とすことがある
+#[test]
+fn フォントに無い文字を探す() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("main.tex"), "一\n二 😀 三\n⛏\n").unwrap();
+    let find = |code: &str| {
+        let output = format!(
+            "dvipdfmx:warning: No character mapping available.\n CMap name: UniJIS2004-UTF16-H\n input str: <{code}>"
+        );
+        let problems = analyze(dir.path(), b"(./main.tex)\n", &lines(&output), false);
+        (problems[0].title.clone(), problems[0].line)
+    };
+    let title = |c: &str| format!("文字「{c}」がフォントに無いため、PDF に出力されません");
+    assert_eq!(find("d83dde"), (title("😀"), Some(2)));
+    assert_eq!(find("26cf"), (title("⛏"), Some(3)));
+    // 1 バイトだけでは絞れない
+    assert_eq!(find("4e").1, None);
+}
+
+/// 文献の一覧（.bbl）は自動で作られるので、それを読み込む行を示す
+#[test]
+fn 自動で作られるファイルの中のエラー() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("main.tex"),
+        "\\cite{a}\n\\bibliography{refs}\n",
+    )
+    .unwrap();
+    let log = "(./main.tex (out/main.bbl\nout/main.bbl:4: Misplaced alignment tab character &.\nl.4 A &\n        B\n\n))\n";
+    let problems = analyze(dir.path(), log.as_bytes(), &[], true);
+    assert_eq!(problems.len(), 1);
+    assert!(problems[0].file.as_ref().unwrap().ends_with("main.tex"));
+    assert_eq!(
+        (problems[0].line, problems[0].near.as_ref()),
+        (Some(2), None)
+    );
+}
+
+/// ドライバの指定を忘れると、dvipdfmx の警告が大量に出る。1 つにまとめる
+#[test]
+fn dvipdfmx_の指定を忘れた文書() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("main.tex"),
+        "\\documentclass[uplatex]{jsarticle}\n",
+    )
+    .unwrap();
+    let output = "dvipdfmx:warning: Unknown token \"pgfo\"\ndvipdfmx:warning: Interpreting PS code failed!!! Output might be broken!!!\ndvipdfmx:warning: >> at page=\"1\"";
+    let problems = analyze(dir.path(), b"(./main.tex)\n", &lines(output), false);
+    assert_eq!(
+        titles(&problems),
+        ["図や画像が、dvipdfmx 用に作られていません"]
+    );
+    assert_eq!(problems[0].line, Some(1));
 }
 
 /// `text` だけを `.log` として調べる
