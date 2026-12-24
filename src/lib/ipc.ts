@@ -71,6 +71,9 @@ export interface Config {
     auto_save: boolean
     show_whitespace: boolean
     math_preview: 'tooltip' | 'inline' | 'off'
+    font_family: string
+    font_size: number
+    theme: 'dark' | 'light'
   }
   pdf: {
     sync_on_cursor: boolean
@@ -94,6 +97,11 @@ export interface LoadedConfig {
 /** 設定を読む。設定ファイルが無ければ説明付きのひな形を作る */
 export function getConfig(): Promise<LoadedConfig> {
   return invoke('get_config')
+}
+
+/** 設定ファイルの 1 項目を書き換える（コメントは残る）。戻り値は読み直した設定 */
+export function setConfig(section: string, key: string, value: string | number | boolean): Promise<LoadedConfig> {
+  return invoke('set_config', { section, key, value })
 }
 
 // ---- ルートファイル解決（src-tauri/src/project.rs） ----
@@ -291,6 +299,17 @@ export function projectSources(root: string): Promise<{ path: string; text: stri
 /** フォルダ内の、\input や \includegraphics で使うファイル */
 export function listFiles(folder: string): Promise<string[]> {
   return invoke('list_files', { folder })
+}
+
+export interface FolderTexts {
+  files: { path: string; text: string }[]
+  /** UTF-8 でないか大きすぎて、検索できないファイル */
+  skipped: string[]
+}
+
+/** フォルダ全体の検索のための、.tex などの中身 */
+export function readFolderTexts(folder: string): Promise<FolderTexts> {
+  return invoke('read_folder_texts', { folder })
 }
 
 export interface InstalledPackages {

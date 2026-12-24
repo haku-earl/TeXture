@@ -129,13 +129,13 @@
     text-align: center;
   }
   .error .icon {
-    color: #f07178;
+    color: var(--error);
   }
   .warning .icon {
-    color: #e5c07b;
+    color: var(--warning);
   }
   .layout .icon {
-    color: #7aa2f7;
+    color: var(--info);
   }
   .text {
     display: flex;

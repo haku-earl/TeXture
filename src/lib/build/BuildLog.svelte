@@ -46,15 +46,15 @@
     min-height: 1.45em;
   }
   .stderr {
-    color: #9fb3c8;
+    color: var(--log);
   }
   .info {
     color: var(--accent);
   }
   .warning {
-    color: #e5c07b;
+    color: var(--warning);
   }
   .error {
-    color: #f07178;
+    color: var(--error);
   }
 </style>

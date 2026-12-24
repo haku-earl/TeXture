@@ -1,4 +1,4 @@
-// 全角スペースと行末空白の可視化（SPEC.md §4.8）。設定での切替は config 導入時に追加する。
+// 全角スペースと行末空白の可視化（SPEC.md §4.8）。設定の show_whitespace で切り替える。
 
 import type { Extension } from '@codemirror/state'
 import {
@@ -31,11 +31,11 @@ const fullWidthSpaces = ViewPlugin.fromClass(
 
 const whitespaceTheme = EditorView.theme({
   '.cm-fullWidthSpace': {
-    outline: '1px dashed rgba(224, 175, 104, 0.6)',
+    outline: '1px dashed var(--space-line)',
     outlineOffset: '-2px',
   },
   '.cm-trailingSpace': {
-    backgroundColor: 'rgba(247, 118, 142, 0.25)',
+    backgroundColor: 'var(--space-trailing)',
   },
 })
 

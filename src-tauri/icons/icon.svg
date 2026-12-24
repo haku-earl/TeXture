@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- TeXture のアイコン。T と、TeX のロゴのように下げた X。変えたら `npx tauri icon src-tauri/icons/icon.svg` で作り直す -->
+  <rect x="16" y="16" width="480" height="480" rx="96" fill="#2457d6"/>
+  <path d="M88 112H312V172H234V348H166V172H88Z" fill="#fff"/>
+  <path d="M256 220H328L356 270L384 220H452L392 314L456 412H384L354 358L322 412H252L316 314Z" fill="#ffd166" stroke="#2457d6" stroke-width="16" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

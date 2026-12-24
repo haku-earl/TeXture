@@ -3,8 +3,10 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
+use toml_edit::{DocumentMut, Value};
 
 /// 設定ファイルを置くフォルダ名（OS の設定フォルダの下）
 pub const DIR_NAME: &str = "TeXture";
@@ -52,6 +54,19 @@ pub struct EditorConfig {
     pub show_whitespace: bool,
     /// カーソルのある数式のプレビュー
     pub math_preview: MathPreview,
+    /// エディタのフォント。このパソコンに無ければ、代わりの等幅フォントで表示する
+    pub font_family: String,
+    /// エディタの文字の大きさ [px]
+    pub font_size: u32,
+    pub theme: Theme,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    #[default]
+    Dark,
+    Light,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,6 +121,9 @@ impl Default for EditorConfig {
             auto_save: false,
             show_whitespace: true,
             math_preview: MathPreview::default(),
+            font_family: "HackGen Console NF".into(),
+            font_size: 14,
+            theme: Theme::default(),
         }
     }
 }
@@ -182,7 +200,7 @@ impl BuildConfig {
 pub const TEMPLATE: &str = r#"# TeXture の設定ファイル
 # 行頭の # を外すと有効になります。書かなかった項目は既定値が使われます。
 # 設定はビルドのたびと、TeXture のウィンドウに戻ってきたときに読み直されます。
-# エディタの表示（show_whitespace）は、次に開いたファイルから反映されます。
+# 画面から変えるときは、ツールバーの「設定」（Ctrl+,）を使ってください。
 
 [build]
 # 保存したときにビルドする
@@ -222,6 +240,13 @@ pub const TEMPLATE: &str = r#"# TeXture の設定ファイル
 # カーソルのある数式のプレビュー。"tooltip"（数式の下）、"inline"（行末）、"off"（出さない）
 # math_preview = "tooltip"
 
+# エディタのフォントと文字の大きさ。フォントがこのパソコンに無ければ、代わりの等幅フォントで表示します
+# font_family = "HackGen Console NF"
+# font_size = 14
+
+# 配色。"dark" か "light"
+# theme = "dark"
+
 [pdf]
 # エディタのカーソルを動かすたびに、PDF の対応する位置を表示する（Ctrl+Alt+J を押さなくても順方向検索する）
 # sync_on_cursor = false
@@ -241,6 +266,103 @@ pub const TEMPLATE: &str = r#"# TeXture の設定ファイル
 
 pub fn parse(text: &str) -> Result<Config, String> {
     toml::from_str(text).map_err(|e| e.to_string())
+}
+
+/// 設定ファイルの 1 項目を書き換えた文字列を返す。コメントと、ほかの項目の書き方はそのまま残す
+pub fn set_value(
+    text: &str,
+    section: &str,
+    key: &str,
+    value: &serde_json::Value,
+) -> Result<String, String> {
+    let new = match value {
+        serde_json::Value::Bool(b) => Value::from(*b),
+        serde_json::Value::Number(n) if n.is_i64() => Value::from(n.as_i64().unwrap_or_default()),
+        serde_json::Value::String(s) => Value::from(s.as_str()),
+        other => return Err(format!("設定に書けない値です: {other}")),
+    };
+    // toml_edit は改行を LF に揃えるので、CRLF のファイルは書くときに戻す
+    let crlf = text.contains("\r\n");
+    let text = text.replace("\r\n", "\n");
+    let has = |doc: &DocumentMut| {
+        doc.get(section)
+            .and_then(|t| t.as_table_like())
+            .is_some_and(|t| t.contains_key(key))
+    };
+
+    let mut doc: DocumentMut = text
+        .parse()
+        .map_err(|e: toml_edit::TomlError| e.to_string())?;
+    if !has(&doc)
+        && let Some(found) = uncomment(&text, key, has)
+    {
+        doc = found;
+    }
+    let table = doc
+        .entry(section)
+        .or_insert_with(toml_edit::table)
+        .as_table_like_mut()
+        .ok_or_else(|| format!("設定ファイルの {section} が表になっていません"))?;
+    match table.get_mut(key).and_then(|item| item.as_value_mut()) {
+        Some(old) => {
+            let decor = old.decor().clone();
+            *old = new;
+            *old.decor_mut() = decor;
+        }
+        None => {
+            table.insert(key, toml_edit::Item::Value(new));
+        }
+    }
+
+    let out = doc.to_string();
+    // 使えない値（知らないテーマ名など）を書いて、次から読めなくなるのを防ぐ
+    parse(&out)?;
+    Ok(if crlf { out.replace('\n', "\r\n") } else { out })
+}
+
+/// ひな形の `# key = 値` の行を有効にする。その項目が本当に現れなければ（別の表の中の説明など）None
+fn uncomment(text: &str, key: &str, has: impl Fn(&DocumentMut) -> bool) -> Option<DocumentMut> {
+    let lines: Vec<&str> = text.split('\n').collect();
+    lines.iter().enumerate().find_map(|(i, line)| {
+        let code = line.strip_prefix('#')?.trim_start();
+        code.strip_prefix(key)?.trim_start().strip_prefix('=')?;
+        // 複数行の文字列の例は、続きの行もコメントなので有効にできない
+        if code.ends_with("'''") || code.ends_with("\"\"\"") {
+            return None;
+        }
+        let mut edited = lines.clone();
+        edited[i] = code;
+        edited
+            .join("\n")
+            .parse::<DocumentMut>()
+            .ok()
+            .filter(|doc| has(doc))
+    })
+}
+
+/// 続けて変えたときに、先の書き込みを古い内容で上書きしないようにする
+static WRITING: Mutex<()> = Mutex::new(());
+
+/// 設定ファイルの 1 項目を書き換える
+pub fn save_value(
+    path: &Path,
+    section: &str,
+    key: &str,
+    value: &serde_json::Value,
+) -> Result<Loaded, String> {
+    let _guard = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    let loaded = load_or_create(path);
+    if let Some(error) = loaded.error {
+        return Err(error);
+    }
+    let text = fs::read_to_string(path)
+        .map_err(|e| format!("設定ファイルを読み込めません: {}: {e}", path.display()))?;
+    let edited = set_value(&text, section, key, value)?;
+    if edited != text {
+        fs::write(path, edited)
+            .map_err(|e| format!("設定ファイルに書き込めません: {}: {e}", path.display()))?;
+    }
+    Ok(load_or_create(path))
 }
 
 /// 読み込んだ設定。読めなかったときは既定値と、その理由
@@ -369,6 +491,54 @@ command = ["latexmk", "-pdfdvi", "%DOC%"]
     fn 書式の誤りはエラーになる() {
         assert!(parse("[build]\non_save = はい").is_err());
         assert!(parse("[build]\non_save = \"true\"").is_err());
+    }
+
+    #[test]
+    fn ひな形の項目はコメントの行を有効にして書く() {
+        let out = set_value(TEMPLATE, "build", "outdir", &"%DOCFILE%_pdf".into()).unwrap();
+        assert!(out.contains("\noutdir = \"%DOCFILE%_pdf\"   # PDF・DVI・SyncTeX\n"));
+        assert_eq!(out.lines().count(), TEMPLATE.lines().count());
+        let out = set_value(&out, "editor", "theme", &"light".into()).unwrap();
+        let out = set_value(&out, "editor", "font_size", &16.into()).unwrap();
+        let c = parse(&out).unwrap();
+        assert_eq!(c.build.outdir, "%DOCFILE%_pdf");
+        assert_eq!(c.editor.theme, Theme::Light);
+        assert_eq!(c.editor.font_size, 16);
+        // もう一度変えても、行は増えない
+        let out = set_value(&out, "editor", "font_size", &18.into()).unwrap();
+        assert_eq!(out.lines().count(), TEMPLATE.lines().count());
+    }
+
+    #[test]
+    fn 複数行のプリアンブルを書いても説明は残る() {
+        let preamble = "\\usepackage{tikz}\n\\usetikzlibrary{calc}";
+        let out = set_value(TEMPLATE, "tikz", "preamble", &preamble.into()).unwrap();
+        assert_eq!(parse(&out).unwrap().tikz.preamble, preamble);
+        assert!(out.contains("# preamble = '''\n# \\usepackage{tikz}"));
+    }
+
+    #[test]
+    fn 書かれていない表と項目も足せる_改行コードも保つ() {
+        let out = set_value("", "pdf", "sync_on_cursor", &true.into()).unwrap();
+        assert!(parse(&out).unwrap().pdf.sync_on_cursor);
+
+        let text = "# 自分のメモ\r\n[editor]\r\nauto_save = true # 好み\r\n";
+        let out = set_value(text, "editor", "auto_save", &false.into()).unwrap();
+        assert_eq!(
+            out,
+            "# 自分のメモ\r\n[editor]\r\nauto_save = false # 好み\r\n"
+        );
+    }
+
+    #[test]
+    fn 使えない値と壊れたファイルには書かない() {
+        assert!(set_value(TEMPLATE, "editor", "theme", &"青".into()).is_err());
+        assert!(set_value("[build\n", "editor", "theme", &"dark".into()).is_err());
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE_NAME);
+        fs::write(&path, "[build\n").unwrap();
+        assert!(save_value(&path, "editor", "font_size", &16.into()).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "[build\n");
     }
 
     #[test]

@@ -56,7 +56,7 @@
     background: var(--bg-hover);
   }
   .row.active {
-    background: rgba(79, 140, 255, 0.2);
+    background: var(--accent-soft);
   }
   .twisty {
     flex: none;

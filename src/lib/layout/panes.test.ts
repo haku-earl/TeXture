@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  clampBottomHeight,
-  clampSideWidth,
-  DEFAULT_LIMITS,
-  fitLayout,
-  SPLITTER_SIZE,
-} from './panes'
+import { clampBottomHeight, clampSideWidth, DEFAULT_LAYOUT, DEFAULT_LIMITS, fitLayout, parseLayout, SPLITTER_SIZE } from './panes'
 
 describe('clampSideWidth', () => {
   it('範囲内の幅はそのまま返す', () => {
@@ -63,5 +57,14 @@ describe('fitLayout', () => {
     const fitted = fitLayout(layout, 850, 800)
     expect(fitted.right).toBe(DEFAULT_LIMITS.minSide)
     expect(fitted.left).toBe(850 - DEFAULT_LIMITS.minSide - DEFAULT_LIMITS.minCenter - SPLITTER_SIZE * 2)
+  })
+})
+
+describe('parseLayout', () => {
+  it('保存した大きさを読む。欠けた値や壊れた値は既定にする', () => {
+    expect(parseLayout('{"left":300,"right":500,"bottom":120}')).toEqual({ left: 300, right: 500, bottom: 120 })
+    expect(parseLayout('{"left":"x","right":500,"bottom":-1}')).toEqual({ ...DEFAULT_LAYOUT, right: 500 })
+    expect(parseLayout('{')).toEqual(DEFAULT_LAYOUT)
+    expect(parseLayout(null)).toEqual(DEFAULT_LAYOUT)
   })
 })

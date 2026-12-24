@@ -25,6 +25,23 @@ export interface PaneLimits {
 
 export const DEFAULT_LAYOUT: PaneLayout = { left: 240, right: 560, bottom: 180 }
 
+const LAYOUT_KEY = 'texture.layout'
+
+/** 前回の大きさ。無いか読めなければ既定の大きさ */
+export function parseLayout(saved: string | null): PaneLayout {
+  try {
+    const value = JSON.parse(saved ?? 'null')
+    const read = (key: keyof PaneLayout) =>
+      Number.isFinite(value?.[key]) && value[key] > 0 ? (value[key] as number) : DEFAULT_LAYOUT[key]
+    return { left: read('left'), right: read('right'), bottom: read('bottom') }
+  } catch {
+    return { ...DEFAULT_LAYOUT }
+  }
+}
+
+export const loadLayout = () => parseLayout(localStorage.getItem(LAYOUT_KEY))
+export const saveLayout = (layout: PaneLayout) => localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout))
+
 export const DEFAULT_LIMITS: PaneLimits = {
   minSide: 160,
   minCenter: 320,

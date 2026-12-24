@@ -25,6 +25,8 @@ use tikz::TikzManager;
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // ウィンドウの大きさと位置を次の起動まで覚える
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(project::WatchState::default())
         .manage(Arc::new(BuildManager::default()))
         .manage(Arc::new(TikzManager::default()))
@@ -37,6 +39,7 @@ pub fn run() {
             commands::fs::write_text_file,
             commands::fs::watch_folder,
             commands::build::get_config,
+            commands::build::set_config,
             commands::build::resolve_root,
             commands::build::root_candidates,
             commands::build::start_build,
@@ -48,6 +51,7 @@ pub fn run() {
             commands::tikz::cancel_tikz,
             commands::completion::project_sources,
             commands::completion::list_files,
+            commands::completion::read_folder_texts,
             commands::completion::installed_packages,
             commands::completion::get_snippets,
             commands::packages::package_catalog,

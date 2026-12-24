@@ -91,10 +91,14 @@ export class BuildController {
   /** 設定を読み直し、ツールバーのレシピ一覧を更新する */
   async loadConfig(): Promise<ipc.LoadedConfig> {
     const loaded = await ipc.getConfig()
-    this.recipes = loaded.recipes.map((r) => r.name)
-    if (this.recipe !== null && !this.recipes.includes(this.recipe)) this.recipe = null
+    this.setRecipes(loaded)
     this.#options.onConfig(loaded)
     return loaded
+  }
+
+  setRecipes(loaded: ipc.LoadedConfig) {
+    this.recipes = loaded.recipes.map((r) => r.name)
+    if (this.recipe !== null && !this.recipes.includes(this.recipe)) this.recipe = null
   }
 
   /** ファイルが保存されたとき。設定で保存時ビルドが有効なら、少し待ってからビルドする */
@@ -132,6 +136,17 @@ export class BuildController {
     } catch (e) {
       this.#fail(String(e))
     }
+  }
+
+  /** このフォルダについて選んでもらい、記憶したルートファイル */
+  rememberedRoot(folder: string): string | null {
+    return localStorage.getItem(ROOT_KEY_PREFIX + pathKey(folder))
+  }
+
+  rememberRoot(folder: string, path: string | null) {
+    const key = ROOT_KEY_PREFIX + pathKey(folder)
+    if (path === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, path)
   }
 
   /** フォルダを開き直したとき */
@@ -180,8 +195,7 @@ export class BuildController {
   }
 
   async #findRoot(active: string | null, folder: string, prompt: boolean): Promise<Found | null> {
-    const key = ROOT_KEY_PREFIX + pathKey(folder)
-    const resolution = await ipc.resolveRoot(active, folder, localStorage.getItem(key))
+    const resolution = await ipc.resolveRoot(active, folder, this.rememberedRoot(folder))
     switch (resolution.kind) {
       case 'found':
         return { path: resolution.path, reason: REASON_TEXT[resolution.reason] }
@@ -193,7 +207,7 @@ export class BuildController {
           this.picking = { candidates: resolution.candidates, resolve }
         })
         if (!chosen) return null
-        localStorage.setItem(key, chosen)
+        this.rememberRoot(folder, chosen)
         return { path: chosen, reason: '選んだファイル。このフォルダについて記憶します' }
       }
     }

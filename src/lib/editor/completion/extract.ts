@@ -237,7 +237,7 @@ const TRANSPARENT = /^(document|center|flushleft|flushright|minipage|multicols|s
 const MAX_CONTEXT = 60
 
 /** 表示用に整える: ラベルや番号の指定を除き、空白をまとめ、長ければ切る */
-function clean(text: string): string {
+export function clean(text: string): string {
   const line = text
     .replace(/\\label\s*(\[[^\]]*\])?\s*\{[^}]*\}/g, ' ')
     .replace(/\\(nonumber|notag|centering|displaystyle)(?![A-Za-z])/g, ' ')

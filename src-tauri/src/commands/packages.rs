@@ -6,11 +6,10 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::value::{RawValue, to_raw_value};
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
-use super::blocking;
+use super::{blocking, settings_dir};
 use crate::build::runner::detach;
-use crate::config;
 use crate::packages::ctan::{self, Detail};
 use crate::packages::folders::{self, Folders};
 use crate::packages::install::{InstallPlan, InstallResult, Installer, Progress};
@@ -42,14 +41,6 @@ impl PackagesState {
 }
 
 type Shared<'a> = State<'a, Arc<PackagesState>>;
-
-fn settings_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(app
-        .path()
-        .config_dir()
-        .map_err(|e| format!("設定フォルダが分かりません: {e}"))?
-        .join(config::DIR_NAME))
-}
 
 /// CTAN から取得したものを置くフォルダ
 fn cache_dir(app: &AppHandle) -> Result<PathBuf, String> {

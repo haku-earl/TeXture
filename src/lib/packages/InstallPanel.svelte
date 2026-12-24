@@ -124,7 +124,7 @@
     color: var(--fg-muted);
   }
   .failed {
-    color: #f07178;
+    color: var(--error);
   }
   pre {
     max-height: 120px;

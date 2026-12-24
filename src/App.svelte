@@ -29,9 +29,18 @@
     clampSideWidth,
     DEFAULT_LAYOUT,
     fitLayout,
+    loadLayout,
+    saveLayout,
     SPLITTER_SIZE,
     type PaneLayout,
   } from './lib/layout/panes'
+  import OutlinePane from './lib/outline/OutlinePane.svelte'
+  import { OutlineController } from './lib/outline/outline.svelte'
+  import { isEditable, samePath } from './lib/paths'
+  import SearchPane from './lib/search/SearchPane.svelte'
+  import { SearchController } from './lib/search/search.svelte'
+  import { applyAppearance } from './lib/settings/appearance'
+  import SettingsDialog from './lib/settings/SettingsDialog.svelte'
   import { confirmUnsaved, Workspace } from './lib/workspace.svelte'
 
   const ws = new Workspace()
@@ -39,13 +48,26 @@
   /** 前回知らせた設定ファイルの誤り（同じ誤りを何度も知らせない） */
   let reportedConfigError: string | null = null
 
-  /** 設定ファイルを読んだら、エディタの設定を反映する。読めなければ一度だけ知らせる */
+  let settings = $state.raw<LoadedConfig | null>(null)
+  let showSettings = $state(false)
+  /** 最後に反映した [editor]。ウィンドウに戻るたびに読み直すので、変わったときだけ反映する */
+  let appliedEditor = ''
+
+  /** 設定ファイルを読んだら反映する。読めなければ一度だけ知らせる */
   function applyConfig(loaded: LoadedConfig) {
-    ws.editorOptions = {
-      autoSave: loaded.config.editor.auto_save,
-      showWhitespace: loaded.config.editor.show_whitespace,
+    settings = loaded
+    const { editor } = loaded.config
+    if (JSON.stringify(editor) !== appliedEditor) {
+      appliedEditor = JSON.stringify(editor)
+      applyAppearance({ theme: editor.theme, fontFamily: editor.font_family, fontSize: editor.font_size })
+      appWindow.setTheme(editor.theme)
+      ws.mathPreview.mode = editor.math_preview
+      ws.applyEditorOptions({
+        autoSave: editor.auto_save,
+        showWhitespace: editor.show_whitespace,
+        dark: editor.theme === 'dark',
+      })
     }
-    ws.mathPreview.mode = loaded.config.editor.math_preview
     if (ws.mathPreview.mode !== 'off') prepareRenderer()
     pdf.syncOnCursor = loaded.config.pdf.sync_on_cursor
     pdf.syncOnScroll = loaded.config.pdf.sync_on_scroll
@@ -64,6 +86,7 @@
     onFinished: (e, root) => pdf.handleBuildFinished(e, root),
   })
   ws.onSaved = (doc) => {
+    if (settings && samePath(doc.path, settings.path)) return reloadConfig()
     refreshCompletion()
     build.handleSaved(doc)
   }
@@ -75,7 +98,7 @@
     completionTimer = setTimeout(async () => {
       const folder = ws.root
       const active = ws.active
-      if (!folder || !active) return
+      if (!folder || !active || !isEditable(active.name)) return
       // ルートファイルが決まらなければ、開いているファイルだけを読む
       const root = await build.findRoot(active.path, false).catch(() => null)
       const open = ws.docs.map((d) => ({ path: d.path, text: d.current.doc.toString() }))
@@ -96,7 +119,12 @@
   }
 
   const pdf = new PdfController(ws, build, { onShow: () => (rightTab = 'pdf') })
-  ws.onCursorLine = (doc) => pdf.handleCursorLine(doc)
+  const outline = new OutlineController(ws)
+  const search = new SearchController(ws)
+  ws.onCursorLine = (doc) => {
+    pdf.handleCursorLine(doc)
+    outline.handleCursor(doc)
+  }
 
   const packages = new PackagesController(ws, build)
   // 文書を読み直したら、「使用中」の表示も直す
@@ -105,7 +133,10 @@
   const tikz = new TikzController(ws, build)
   ws.onUpdate = (doc, edited) => {
     if (doc === ws.active) tikz.refresh(edited)
-    if (edited) packages.handleEdit()
+    if (!edited) return
+    packages.handleEdit()
+    outline.handleEdit(doc)
+    search.handleEdit()
   }
 
   // フォルダを開き直したら PDF を消す
@@ -118,6 +149,8 @@
         tikz.reset()
         build.clearProblems()
         ws.completion.clear()
+        outline.clear()
+        search.clear()
       }
       shownFolder = folder
     })
@@ -126,8 +159,11 @@
   // 開いているファイルが変わったら、そのルートファイルの PDF を表示する（まだ表示していなければ）
   $effect(() => {
     const path = ws.activePath
-    if (path) {
-      untrack(() => pdf.followActive(path))
+    if (path && isEditable(path)) {
+      untrack(() => {
+        pdf.followActive(path)
+        if (ws.active) outline.handleCursor(ws.active)
+      })
       refreshCompletion()
     }
     untrack(() => tikz.refresh())
@@ -180,7 +216,10 @@
     const unlistenFs = onFsChange((change) => {
       ws.handleFsChange(change)
       // 文献管理ソフトなど、外での .bib や .tex の変更
-      if (change.paths.some((p) => /\.(tex|bib|sty|cls)$/i.test(p))) refreshCompletion()
+      if (change.paths.some((p) => /\.(tex|bib|sty|cls)$/i.test(p))) {
+        refreshCompletion()
+        search.handleEdit()
+      }
       // 図が読み込むもの。編集中のファイルは、保存する前にもう反映している
       const used = (p: string) => /\.(tex|sty|cls|tikz|csv|dat|png|jpe?g|eps)$/i.test(p) && !ws.findDoc(p)
       if (change.paths.some((p) => used(p) || /\.(sty|cls)$/i.test(p))) tikz.invalidate()
@@ -207,6 +246,20 @@
     appWindow.setTitle(parts.filter(Boolean).join(' — '))
   })
 
+  /** 設定画面で変えた項目を反映する */
+  function handleSettingsChange(loaded: LoadedConfig) {
+    applyConfig(loaded)
+    build.setRecipes(loaded)
+    // 設定ファイルをエディタで開いていれば、そちらも新しい内容にする
+    const doc = ws.findDoc(loaded.path)
+    if (doc) ws.reconcile(doc)
+  }
+
+  function openConfigFile() {
+    showSettings = false
+    if (settings) ws.openFile(settings.path, true)
+  }
+
   function handleKeydown(e: KeyboardEvent) {
     if (e.isComposing) return
     const key = e.key.toLowerCase()
@@ -226,7 +279,21 @@
       pdf.forwardSearch()
       return
     }
+    // Ctrl+Shift+F: フォルダ全体の検索、Ctrl+Shift+O: アウトライン、Ctrl+Shift+E: ファイル
+    if (e.ctrlKey && e.shiftKey && !e.altKey && (key === 'f' || key === 'o' || key === 'e')) {
+      e.preventDefault()
+      leftTab = key === 'f' ? 'search' : key === 'o' ? 'outline' : 'files'
+      const state = ws.active?.current
+      const { from, to } = state?.selection.main ?? { from: 0, to: 0 }
+      if (key === 'f') search.focus(to - from <= 200 ? (state?.sliceDoc(from, to) ?? '') : '')
+      return
+    }
     if (!e.ctrlKey || e.altKey || e.shiftKey) return
+    if (key === ',') {
+      e.preventDefault()
+      showSettings = settings !== null
+      return
+    }
     if (key === 's') {
       e.preventDefault()
       ws.save()
@@ -236,7 +303,7 @@
     }
   }
 
-  let layout = $state<PaneLayout>({ ...DEFAULT_LAYOUT })
+  let layout = $state<PaneLayout>(loadLayout())
   // ツールバーを除いた作業領域の大きさ
   let width = $state(0)
   let height = $state(0)
@@ -264,6 +331,11 @@
   function beginResize() {
     dragStart = { ...layout }
   }
+  /** 利用者が変えた大きさだけを保存する（ウィンドウを縮めたときの調整は覚えない） */
+  function resize(changed: Partial<PaneLayout>) {
+    layout = { ...layout, ...changed }
+    saveLayout(layout)
+  }
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -276,6 +348,7 @@
     onsync={() => pdf.forwardSearch()}
     onshowtikz={() => (rightTab = 'tikz')}
     onshowlog={() => (bottomTab = 'log')}
+    onsettings={() => (showSettings = settings !== null)}
   />
 
   <div
@@ -293,14 +366,17 @@
         tabs={[
           { id: 'files', label: 'ファイル' },
           { id: 'outline', label: 'アウトライン' },
+          { id: 'search', label: '検索' },
         ]}
         bind:active={leftTab}
       >
         {#snippet children(tab)}
           {#if tab === 'files'}
             <FileTree {ws} />
+          {:else if tab === 'outline'}
+            <OutlinePane {outline} hasDoc={ws.active !== null} />
           {:else}
-            <p class="placeholder">見出しはありません</p>
+            <SearchPane {search} hasFolder={ws.root !== null} />
           {/if}
         {/snippet}
       </PaneTabs>
@@ -310,7 +386,7 @@
         label="左ペインの幅"
         size={layout.left}
         onstart={beginResize}
-        onmove={(d) => (layout.left = clampSideWidth(dragStart.left + d, layout.right, width))}
+        onmove={(d) => resize({ left: clampSideWidth(dragStart.left + d, layout.right, width) })}
       />
 
       <main class="editor">
@@ -332,7 +408,7 @@
         label="右ペインの幅"
         size={layout.right}
         onstart={beginResize}
-        onmove={(d) => (layout.right = clampSideWidth(dragStart.right - d, layout.left, width))}
+        onmove={(d) => resize({ right: clampSideWidth(dragStart.right - d, layout.left, width) })}
       />
 
       <PaneTabs
@@ -363,7 +439,7 @@
       label="下部パネルの高さ"
       size={layout.bottom}
       onstart={beginResize}
-      onmove={(d) => (layout.bottom = clampBottomHeight(dragStart.bottom - d, height))}
+      onmove={(d) => resize({ bottom: clampBottomHeight(dragStart.bottom - d, height) })}
     />
 
     <PaneTabs
@@ -387,6 +463,16 @@
 
 {#if ws.root}
   <RootPicker {build} folder={ws.root} />
+{/if}
+{#if showSettings && settings}
+  <SettingsDialog
+    loaded={settings}
+    {build}
+    folder={ws.root}
+    onapply={handleSettingsChange}
+    onopenfile={openConfigFile}
+    onclose={() => (showSettings = false)}
+  />
 {/if}
 
 <style>

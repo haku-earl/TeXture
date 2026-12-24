@@ -1,4 +1,4 @@
-/* 全体の配色とフォント。ライトテーマは P9 で追加する。 */
+/* 全体の配色とフォント。配色は <html data-theme="light"> で切り替える（src/lib/settings/appearance.ts）。 */
 :root {
   color-scheme: dark;
 
@@ -6,10 +6,42 @@
   --bg-pane: #25262a;
   --bg-toolbar: #2b2d31;
   --bg-hover: #34363c;
+  /* PDF と TikZ の図の周り */
+  --bg-canvas: #3b3f46;
   --border: #3a3c42;
   --fg: #d7d9de;
   --fg-muted: #8b8f98;
   --accent: #4f8cff;
+  --accent-soft: rgba(79, 140, 255, 0.2);
+  --error: #f07178;
+  --warning: #e5c07b;
+  --success: #98c379;
+  --info: #7aa2f7;
+  --log: #9fb3c8;
+
+  /* エディタ */
+  --caret: #e6e6e6;
+  --selection: #264f78;
+  --active-line: rgba(255, 255, 255, 0.04);
+  --same-word: rgba(122, 162, 247, 0.18);
+  --bracket: rgba(122, 162, 247, 0.25);
+  --bracket-line: rgba(122, 162, 247, 0.6);
+  --bracket-bad: rgba(247, 118, 142, 0.3);
+  --found: rgba(224, 175, 104, 0.25);
+  --found-line: rgba(224, 175, 104, 0.5);
+  --found-current: rgba(224, 175, 104, 0.5);
+  --space-line: rgba(224, 175, 104, 0.6);
+  --space-trailing: rgba(247, 118, 142, 0.25);
+  --tex-command: #7aa2f7;
+  --tex-math: #e0af68;
+  --tex-environment: #bb9af7;
+  --tex-variable: #9ece6a;
+  --tex-number: #ff9e64;
+  --tex-bracket: #89ddff;
+  --tex-comment: #6b7280;
+
+  /* 設定の [editor] font_family と font_size。appearance.ts が書き換える */
+  --editor-font-size: 14px;
 
   --font-ui: 'Yu Gothic UI', 'Meiryo UI', system-ui, sans-serif;
   /*
@@ -25,6 +57,46 @@
   font-size: 13px;
   color: var(--fg);
   background: var(--bg);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --bg-pane: #f6f7f9;
+  --bg-toolbar: #eceef1;
+  --bg-hover: #dfe3e9;
+  --bg-canvas: #d3d7dd;
+  --border: #ccd1d9;
+  --fg: #1f2328;
+  --fg-muted: #5f6772;
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.14);
+  --error: #c62f3b;
+  --warning: #8a5a00;
+  --success: #1a7f37;
+  --info: #1d5fc4;
+  --log: #3d566e;
+
+  --caret: #1f2328;
+  --selection: #b5d5ff;
+  --active-line: rgba(0, 0, 0, 0.035);
+  --same-word: rgba(37, 99, 235, 0.13);
+  --bracket: rgba(37, 99, 235, 0.16);
+  --bracket-line: rgba(37, 99, 235, 0.55);
+  --bracket-bad: rgba(207, 34, 46, 0.22);
+  --found: rgba(240, 180, 40, 0.35);
+  --found-line: rgba(180, 120, 0, 0.45);
+  --found-current: rgba(240, 150, 20, 0.65);
+  --space-line: rgba(180, 110, 0, 0.6);
+  --space-trailing: rgba(207, 34, 46, 0.18);
+  --tex-command: #0b55b5;
+  --tex-math: #9a4a00;
+  --tex-environment: #7a3fd1;
+  --tex-variable: #1a6b2f;
+  --tex-number: #a8480a;
+  --tex-bracket: #0b6e86;
+  --tex-comment: #6a727c;
 }
 
 *,

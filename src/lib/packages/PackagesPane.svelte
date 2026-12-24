@@ -339,7 +339,7 @@
     white-space: pre-line;
   }
   .notice.failed {
-    color: #f07178;
+    color: var(--error);
   }
   .list {
     flex: 1;

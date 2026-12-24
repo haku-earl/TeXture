@@ -10,6 +10,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde::Serialize;
 
+use crate::commands::fs::decode_text;
 use crate::project::{normalize, read_lossy, strip_comment};
 
 /// 辿るファイル数の上限（循環は別に防いでいる。巨大なフォルダでの保険）
@@ -129,6 +130,52 @@ const LISTED: [&str; 11] = [
 
 /// `folder` 以下のファイル（浅いものから、名前順）。`.` で始まるフォルダは見ない
 pub fn list(folder: &Path) -> Vec<String> {
+    walk(folder, &LISTED)
+        .iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// フォルダ全体の検索で読む拡張子（エディタで開けるもの）
+const SEARCHED: [&str; 5] = ["tex", "bib", "sty", "cls", "tikz"];
+/// これより大きいファイルは検索しない（データを .tex に書き出したものなど）
+const SEARCH_MAX_BYTES: u64 = 4 * 1024 * 1024;
+
+/// フォルダ全体の検索のために読んだファイル
+#[derive(Debug, Serialize)]
+pub struct FolderTexts {
+    pub files: Vec<SourceFile>,
+    /// UTF-8 でないか大きすぎて、検索できないファイル
+    pub skipped: Vec<String>,
+}
+
+pub fn texts(folder: &Path) -> FolderTexts {
+    let mut found = FolderTexts {
+        files: Vec::new(),
+        skipped: Vec::new(),
+    };
+    for path in walk(folder, &SEARCHED) {
+        let name = path.to_string_lossy().into_owned();
+        let small = fs::metadata(&path).is_ok_and(|m| m.len() <= SEARCH_MAX_BYTES);
+        let text = if small {
+            fs::read(&path)
+                .ok()
+                .and_then(|bytes| decode_text(&bytes).ok())
+        } else {
+            None
+        };
+        match text {
+            Some(file) => found.files.push(SourceFile {
+                path: name,
+                text: file.text,
+            }),
+            None => found.skipped.push(name),
+        }
+    }
+    found
+}
+
+fn walk(folder: &Path, extensions: &[&str]) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut level = vec![folder.to_path_buf()];
     for _ in 0..=LIST_DEPTH {
@@ -148,9 +195,9 @@ pub fn list(folder: &Path) -> Vec<String> {
                     next.push(path);
                 } else if path
                     .extension()
-                    .is_some_and(|e| LISTED.iter().any(|l| e.eq_ignore_ascii_case(l)))
+                    .is_some_and(|e| extensions.iter().any(|l| e.eq_ignore_ascii_case(l)))
                 {
-                    found.push(path.to_string_lossy().into_owned());
+                    found.push(path);
                     if found.len() >= LIST_LIMIT {
                         return found;
                     }
@@ -260,5 +307,19 @@ mod tests {
             names(dir, &list(dir)),
             ["a.tex", "図/b.PNG", "図/深い/c.pdf"]
         );
+    }
+
+    #[test]
+    fn フォルダ全体のテキストを読む_読めないものは知らせる() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "main.tex", "一行目\r\n二行目");
+        write(dir.path(), "章/第1章.tex", "本文");
+        write(dir.path(), "図.pdf", "x");
+        fs::write(dir.path().join("sjis.tex"), [0x82, 0xa0]).unwrap();
+        let found = texts(dir.path());
+        let texts: Vec<_> = found.files.iter().map(|f| f.text.as_str()).collect();
+        assert_eq!(texts, ["一行目\n二行目", "本文"]);
+        assert_eq!(found.skipped.len(), 1);
+        assert!(found.skipped[0].ends_with("sjis.tex"));
     }
 }

@@ -499,7 +499,7 @@
     white-space: pre-wrap;
   }
   .hint.blocked {
-    color: #e5c07b;
+    color: var(--warning);
   }
   .body {
     display: flex;
@@ -507,7 +507,7 @@
     position: relative;
     min-height: 0;
     overflow: hidden;
-    background: #3b3f46;
+    background: var(--bg-canvas);
   }
   .paper {
     background: #fff;
@@ -609,7 +609,7 @@
     background: var(--bg-hover);
   }
   .title {
-    color: #f07178;
+    color: var(--error);
   }
   .errors .detail {
     display: block;

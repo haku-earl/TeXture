@@ -3,8 +3,8 @@
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentWithTab, selectLine } from '@codemirror/commands'
 import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit } from '@codemirror/language'
-import { gotoLine, highlightSelectionMatches, search, searchKeymap } from '@codemirror/search'
-import { EditorState, type Extension } from '@codemirror/state'
+import { gotoLine, highlightSelectionMatches, searchKeymap } from '@codemirror/search'
+import { Compartment, EditorState, type Extension, type StateEffect } from '@codemirror/state'
 import {
   crosshairCursor,
   drawSelection,
@@ -23,23 +23,13 @@ import { mathPreview, type MathPreviewOptions } from './mathPreview'
 import { dollarMatching } from './dollarMatch'
 import { foldEnclosing, latexFolding } from './folding'
 import { latex } from './language'
+import { openReplacePanel, searchPanel } from './searchPanel'
 import { editorTheme } from './theme'
 import { whitespaceVisibility } from './whitespace'
 
 /** CodeMirror 標準の UI 文言の日本語訳 */
 const japanesePhrases: Record<string, string> = {
-  // 検索パネル
-  Find: '検索',
-  Replace: '置換',
-  next: '次へ',
-  previous: '前へ',
-  all: 'すべて選択',
-  'match case': '大文字と小文字を区別',
-  regexp: '正規表現',
-  'by word': '単語単位',
-  replace: '置換',
-  'replace all': 'すべて置換',
-  close: '閉じる',
+  // 検索と置換（パネルの文言は searchPanel.ts）
   'current match': '現在の一致',
   'replaced $ matches': '$ 件を置換しました',
   'replaced match on line $': '$ 行目を置換しました',
@@ -65,6 +55,7 @@ const japanesePhrases: Record<string, string> = {
 const vscodeKeymap = [
   { key: 'Mod-l', run: selectLine, preventDefault: true },
   { key: 'Mod-g', run: gotoLine, preventDefault: true },
+  { key: 'Mod-h', run: openReplacePanel, preventDefault: true, scope: 'editor search-panel' },
   { key: 'Ctrl-Shift-[', mac: 'Cmd-Alt-[', run: foldEnclosing },
 ]
 
@@ -72,13 +63,27 @@ const vscodeKeymap = [
 export interface EditorOptions {
   /** 全角スペースと行末空白を表示する */
   showWhitespace: boolean
+  /** 配色がダークか */
+  dark: boolean
   /** 補完のもとになる文書の情報と、このファイルのパス。無ければ補完しない（.bib など） */
   completion?: { project: CompletionProject; path: string }
   /** 数式プレビュー。`completion` があるときだけ使う */
   mathPreview?: MathPreviewOptions
 }
 
-export const DEFAULT_EDITOR_OPTIONS: EditorOptions = { showWhitespace: true }
+export const DEFAULT_EDITOR_OPTIONS: EditorOptions = { showWhitespace: true, dark: true }
+
+/** 開いた後に設定で変えられるもの */
+const appearance = new Compartment()
+
+function appearanceExtensions(options: EditorOptions): Extension {
+  return [options.showWhitespace ? whitespaceVisibility() : [], editorTheme(options.dark)]
+}
+
+/** 開いているエディタの見た目を、今の設定に合わせる */
+export function changeAppearance(options: EditorOptions): StateEffect<unknown> {
+  return appearance.reconfigure(appearanceExtensions(options))
+}
 
 function baseExtensions(options: EditorOptions): Extension[] {
   const { completion } = options
@@ -98,7 +103,7 @@ function baseExtensions(options: EditorOptions): Extension[] {
     crosshairCursor(),
     highlightActiveLine(),
     highlightSelectionMatches(),
-    search({ top: false }),
+    searchPanel(),
     EditorView.lineWrapping,
     EditorState.tabSize.of(4),
     indentUnit.of('    '),
@@ -117,8 +122,7 @@ function baseExtensions(options: EditorOptions): Extension[] {
     dollarMatching(),
     completion ? latexCompletion(completion.project, completion.path) : [],
     completion && options.mathPreview ? mathPreview(options.mathPreview, completion.project, completion.path) : [],
-    options.showWhitespace ? whitespaceVisibility() : [],
-    editorTheme,
+    appearance.of(appearanceExtensions(options)),
   ]
 }
 

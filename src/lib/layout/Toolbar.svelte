@@ -16,9 +16,11 @@
     onshowtikz: () => void
     /** 状態の表示が押されたとき（ビルドログを表示する） */
     onshowlog: () => void
+    /** 「設定」が押されたとき */
+    onsettings: () => void
   }
 
-  let { build, canBuild, canSync, onsync, onshowtikz, onshowlog }: Props = $props()
+  let { build, canBuild, canSync, onsync, onshowtikz, onshowlog, onsettings }: Props = $props()
 
   const status = $derived.by(() => {
     const root = build.current ? basename(build.current.root) : ''
@@ -76,6 +78,7 @@
     >SyncTeX →</button
   >
   <button type="button" title="TikZ プレビューを表示" onclick={onshowtikz}>TikZパネル</button>
+  <button type="button" class="settings" title="設定 (Ctrl+,)" onclick={onsettings}>設定</button>
 </header>
 
 <style>
@@ -108,6 +111,9 @@
     color: var(--fg-muted);
     opacity: 0.6;
   }
+  .settings {
+    margin-left: auto;
+  }
   .status {
     display: inline-flex;
     align-items: center;
@@ -121,11 +127,11 @@
     text-overflow: ellipsis;
   }
   .status.success {
-    color: #98c379;
+    color: var(--success);
   }
   .status.failure,
   .status.error {
-    color: #f07178;
+    color: var(--error);
   }
   .spinner {
     width: 10px;

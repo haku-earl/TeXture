@@ -207,10 +207,10 @@
     font-size: 11px;
   }
   .badge.used {
-    color: #98c379;
+    color: var(--success);
   }
   .badge.missing {
-    color: #e5c07b;
+    color: var(--warning);
   }
   .star {
     margin-left: auto;
@@ -223,7 +223,7 @@
     cursor: pointer;
   }
   .star.on {
-    color: #e5c07b;
+    color: var(--warning);
   }
   p {
     margin: 4px 0;

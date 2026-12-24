@@ -8,7 +8,7 @@ import { CompletionProject } from './editor/completion/project'
 import type { MathPreviewOptions } from './editor/mathPreview'
 import { renderInWorker } from './math/renderer'
 import { problemPosition, showProblems } from './editor/diagnostics'
-import { createEditorState, DEFAULT_EDITOR_OPTIONS, type EditorOptions } from './editor/setup'
+import { changeAppearance, createEditorState, DEFAULT_EDITOR_OPTIONS, type EditorOptions } from './editor/setup'
 import { minimalReplace } from './editor/textDiff'
 import { decideExternalChange } from './externalChange'
 import * as ipc from './ipc'
@@ -172,6 +172,28 @@ export class Doc {
     return line.number
   }
 
+  /** `from`〜`to` を選択して見せる */
+  select(from: number, to: number) {
+    this.#apply({ selection: { anchor: from, head: to }, userEvent: 'select.reveal' })
+    if (this.view) {
+      this.view.dispatch({ effects: EditorView.scrollIntoView(from, { y: 'center' }) })
+      this.view.focus()
+    } else {
+      this.pendingReveal = from
+    }
+  }
+
+  /** フォルダ全体の置換。1 回の Ctrl+Z でまとめて元に戻せる */
+  replaceMatches(changes: { from: number; to: number; insert: string }[]) {
+    if (changes.length > 0) this.#apply({ changes, userEvent: 'input.replace.all' })
+  }
+
+  /** 設定の変更を反映する */
+  changeAppearance(options: EditorOptions) {
+    this.#apply({ effects: changeAppearance(options) })
+    this.view?.requestMeasure()
+  }
+
   #apply(spec: TransactionSpec) {
     if (this.view) this.view.dispatch(spec)
     else this.state = this.state.update(spec).state
@@ -223,7 +245,7 @@ export class Workspace {
   onCursorLine: ((doc: Doc) => void) | null = null
   /** 内容かカーソルが変わったときに呼ばれる（TikZ プレビューに使う） */
   onUpdate: ((doc: Doc, edited: boolean) => void) | null = null
-  /** 設定ファイルの [editor]。表示に関わるものは、次に開いたファイルから反映される */
+  /** 設定ファイルの [editor]。`applyEditorOptions` で変える */
   editorOptions: EditorOptions & { autoSave: boolean } = { ...DEFAULT_EDITOR_OPTIONS, autoSave: false }
 
   #reloadTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -231,6 +253,12 @@ export class Workspace {
   #autoSaveTimers = new Map<Doc, ReturnType<typeof setTimeout>>()
   /** 外部変更の確認ダイアログを出しているファイル */
   #prompting = new Set<string>()
+
+  /** 設定を、開いているファイルとこれから開くファイルに反映する */
+  applyEditorOptions(options: EditorOptions & { autoSave: boolean }) {
+    this.editorOptions = options
+    for (const doc of this.docs) doc.changeAppearance(options)
+  }
 
   get rootName(): string {
     return this.root ? basename(this.root) : ''
@@ -312,18 +340,19 @@ export class Workspace {
 
   // ---- ファイル ----
 
-  async openFile(path: string) {
+  /** `any` は、エディタで開ける種類でなくても開く（設定ファイル） */
+  async openFile(path: string, any = false) {
     const existing = this.findDoc(path)
     if (existing) {
       this.activePath = existing.path
       return
     }
-    if (!isEditable(basename(path))) return
+    if (!any && !isEditable(basename(path))) return
     // 補完と数式プレビューは TeX のファイルだけ
     const options = {
       ...this.editorOptions,
       mathPreview: this.mathPreview,
-      completion: /\.bib$|latexmkrc$/i.test(path) ? undefined : { project: this.completion, path },
+      completion: /\.(bib|toml)$|latexmkrc$/i.test(path) ? undefined : { project: this.completion, path },
     }
     try {
       const doc = new Doc(path, await ipc.readTextFile(path), options, {

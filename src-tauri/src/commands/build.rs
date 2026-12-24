@@ -3,19 +3,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, State};
 
-use super::blocking;
+use super::{blocking, settings_dir};
 use crate::build::runner::{BuildEvent, BuildManager};
 use crate::build::{self, LATEXMKRC_RECIPE, Plan};
 use crate::config::{self, Loaded};
 use crate::project::{self, RootResolution};
 
 pub(super) fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path()
-        .config_dir()
-        .map(|dir| dir.join(config::DIR_NAME).join(config::FILE_NAME))
-        .map_err(|e| format!("設定フォルダが分かりません: {e}"))
+    Ok(settings_dir(app)?.join(config::FILE_NAME))
 }
 
 /// 設定を読む。無ければひな形を作る
@@ -23,6 +20,18 @@ pub(super) fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
 pub async fn get_config(app: AppHandle) -> Result<Loaded, String> {
     let path = config_path(&app)?;
     blocking(move || Ok(config::load_or_create(&path))).await
+}
+
+/// 設定の 1 項目を書き換え、読み直した設定を返す
+#[tauri::command]
+pub async fn set_config(
+    app: AppHandle,
+    section: String,
+    key: String,
+    value: serde_json::Value,
+) -> Result<Loaded, String> {
+    let path = config_path(&app)?;
+    blocking(move || config::save_value(&path, &section, &key, &value)).await
 }
 
 #[tauri::command]

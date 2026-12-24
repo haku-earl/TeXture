@@ -13,13 +13,13 @@ import { tags as t } from '@lezer/highlight'
 export const latexLanguage = StreamLanguage.define(stex)
 
 export const latexHighlightStyle = HighlightStyle.define([
-  { tag: t.tagName, color: '#7aa2f7' },
-  { tag: t.keyword, color: '#e0af68' },
-  { tag: t.atom, color: '#bb9af7' },
-  { tag: t.special(t.variableName), color: '#9ece6a' },
-  { tag: t.number, color: '#ff9e64' },
-  { tag: t.bracket, color: '#89ddff' },
-  { tag: t.comment, color: '#6b7280' },
+  { tag: t.tagName, color: 'var(--tex-command)' },
+  { tag: t.keyword, color: 'var(--tex-math)' },
+  { tag: t.atom, color: 'var(--tex-environment)' },
+  { tag: t.special(t.variableName), color: 'var(--tex-variable)' },
+  { tag: t.number, color: 'var(--tex-number)' },
+  { tag: t.bracket, color: 'var(--tex-bracket)' },
+  { tag: t.comment, color: 'var(--tex-comment)' },
 ])
 
 export function latex(): LanguageSupport {

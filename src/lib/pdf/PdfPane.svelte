@@ -130,7 +130,7 @@
     text-overflow: ellipsis;
   }
   .notice {
-    color: #e5c07b;
+    color: var(--warning);
   }
   .body {
     position: relative;
@@ -142,14 +142,14 @@
     position: absolute;
     inset: 0;
     overflow: auto;
-    background: #3b3f46;
+    background: var(--bg-canvas);
   }
   .placeholder {
     position: absolute;
     inset: 0 0 auto;
   }
   .placeholder.error {
-    color: #f07178;
+    color: var(--error);
   }
   /* 順方向検索のハイライト（PDF.js のページの中に置く） */
   .container :global(.synctex-highlight) {
