@@ -17,9 +17,13 @@
 
   let open = $state(false)
   let chosen = $state<string | null>(null)
+  /** フォルダを選ぶ欄を開いている */
+  let choosing = $state(false)
+  let newFolder = $state('')
 
   const style = $derived(chosen ?? item.styles[0])
   const favorite = $derived(packages.folders.favorites.includes(item.name))
+  const inFolders = $derived(packages.folders.folder.filter((f) => f.packages.includes(item.name)).length)
   const detail = $derived(packages.details.get(item.name))
   const used = $derived(item.styles.some((s) => packages.used.includes(s)))
 </script>
@@ -61,20 +65,6 @@
         CTAN で版と更新日を調べる
       </button>
     {/if}
-    {#if packages.folders.folder.length > 0}
-      <div class="folders">
-        <span>フォルダ:</span>
-        {#each packages.folders.folder as folder (folder.name)}
-          <label>
-            <input
-              type="checkbox"
-              checked={folder.packages.includes(item.name)}
-              onchange={() => packages.toggleInFolder(folder.name, item.name)}
-            />{folder.name}
-          </label>
-        {/each}
-      </div>
-    {/if}
   {/if}
 
   {#if item.topics.length > 0}
@@ -115,7 +105,38 @@
     <button type="button" title="ブラウザーで CTAN のページを開く" onclick={() => packages.openCtanPage(item.name)}
       >CTAN</button
     >
+    <button
+      type="button"
+      title="自分用のフォルダに入れる・外す"
+      aria-expanded={choosing}
+      onclick={() => (choosing = !choosing)}>フォルダ{inFolders > 0 ? ` (${inFolders})` : ''} {choosing ? '▴' : '▾'}</button
+    >
   </div>
+  {#if choosing}
+    <div class="folders">
+      {#each packages.folders.folder as folder (folder.name)}
+        <label>
+          <input
+            type="checkbox"
+            checked={folder.packages.includes(item.name)}
+            onchange={() => packages.toggleInFolder(folder.name, item.name)}
+          />{folder.name}
+        </label>
+      {/each}
+      <form
+        onsubmit={(e) => {
+          e.preventDefault()
+          if (packages.saveFolder(newFolder)) {
+            packages.toggleInFolder(newFolder.trim(), item.name)
+            newFolder = ''
+          }
+        }}
+      >
+        <input aria-label="新しいフォルダの名前" placeholder="新しいフォルダの名前" bind:value={newFolder} />
+        <button type="submit" disabled={!newFolder.trim()}>作って入れる</button>
+      </form>
+    </div>
+  {/if}
 </article>
 
 <style>
@@ -199,8 +220,37 @@
     margin-top: 6px;
   }
   .folders {
-    gap: 2px 10px;
+    gap: 4px 10px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
     font-size: 12px;
+  }
+  .folders form {
+    display: flex;
+    gap: 4px;
+  }
+  .folders form input {
+    width: 150px;
+    height: 22px;
+    padding: 0 6px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--bg);
+    color: var(--fg);
+  }
+  .folders form button {
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--bg-pane);
+    color: var(--fg);
+    cursor: pointer;
+  }
+  .folders form button:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
   .folders label {
     display: inline-flex;

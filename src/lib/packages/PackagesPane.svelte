@@ -53,6 +53,13 @@
     packages.catalog?.ctanUpdated ? new Date(packages.catalog.ctanUpdated).toLocaleDateString('ja-JP') : null,
   )
 
+  const count = $derived.by(() => {
+    const all = packages.catalog?.packages ?? []
+    const missing = all.filter((p) => !p.installed).length
+    const text = (n: number) => n.toLocaleString('ja-JP')
+    return `全 ${text(all.length)} 件${missing > 0 ? `（うち未インストール ${text(missing)} 件）` : ''}`
+  })
+
   // 一覧が替わったら先頭から表示する
   $effect(() => {
     void packages.shown
@@ -174,8 +181,7 @@
 
   <div class="bar footer">
     <span
-      >{packages.catalog && !packages.catalog.texlive ? 'TeX Live が見つかりません。' : ''}CTAN の一覧: {updated ??
-        '未取得'}</span
+      >{packages.catalog && !packages.catalog.texlive ? 'TeX Live が見つかりません。' : ''}{packages.catalog ? `${count} ・ ` : ''}CTAN の一覧: {updated ?? '未取得'}</span
     >
     <button
       type="button"
