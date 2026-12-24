@@ -18,6 +18,19 @@ export type Scope =
   | { kind: 'recent' }
   | { kind: 'folder'; name: string }
 
+/** パネルのタブ */
+export type Kind = 'package' | 'class'
+
+export const KINDS: { value: Kind; label: string }[] = [
+  { value: 'package', label: 'パッケージ' },
+  { value: 'class', label: '文書クラス' },
+]
+
+/** そのタブに出すもの。両方のタブに出るものもある */
+export function ofKind(packages: Package[], kind: Kind): Package[] {
+  return packages.filter((p) => (kind === 'class' ? p.inClassTab : !p.isClass))
+}
+
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 
 /** `packages` は関連の強い順（検索していなければ名前順） */

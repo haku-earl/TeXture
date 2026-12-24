@@ -214,3 +214,32 @@ key = "jsclasses"
 bundle = "jsclasses"
 caption = "Japanese typesetting macros by Okumura: ruby (furigana), emphasis dots, circled numbers, screen frame"
 topics = ["japanese"]
+
+# 文書クラスと一緒に配布されているもの。「パッケージ」のタブで探せるように、単独で載せる
+[[package]]
+name = "scrlayer-scrpage"
+key = "koma-script"
+bundle = "koma-script"
+caption = "Control page headers and footers, also with standard classes (from KOMA-Script)"
+topics = ["page-hf"]
+
+[[package]]
+name = "typearea"
+key = "koma-script"
+bundle = "koma-script"
+caption = "Calculate margins and text area of the page layout (from KOMA-Script)"
+topics = ["geometry"]
+
+[[package]]
+name = "plext"
+key = "platex"
+bundle = "platex"
+caption = "Vertical writing (tategaki) and mixed writing directions for Japanese pLaTeX/upLaTeX"
+topics = ["japanese", "typesetting"]
+
+[[package]]
+name = "alltt"
+key = "latex"
+bundle = "latex"
+caption = "Like verbatim, but commands and braces keep their meaning"
+topics = ["verbatim"]

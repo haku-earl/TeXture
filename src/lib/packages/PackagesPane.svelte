@@ -1,7 +1,7 @@
 <!-- パッケージ検索パネル（SPEC.md §4.9）。検索欄と、ツリー・検索結果・「今の文書から探す」の結果。 -->
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { SORTS } from './list'
+  import { KINDS, ofKind, SORTS } from './list'
   import InstallPanel from './InstallPanel.svelte'
   import PackageCard from './PackageCard.svelte'
   import PackageTree from './PackageTree.svelte'
@@ -51,7 +51,7 @@
   })
 
   /** 開いているフォルダの、未インストールのもの */
-  const missing = $derived((packages.scoped ?? []).filter((p) => !p.installed).map((p) => p.name))
+  const missing = $derived(ofKind(packages.scoped ?? [], packages.kind).filter((p) => !p.installed).map((p) => p.name))
 
   const updated = $derived(
     packages.catalog?.ctanUpdated ? new Date(packages.catalog.ctanUpdated).toLocaleDateString('ja-JP') : null,
@@ -74,11 +74,24 @@
 </script>
 
 <div class="packages-pane">
+  <div class="kinds" role="tablist" aria-label="探すもの">
+    {#each KINDS as kind (kind.value)}
+      <button
+        type="button"
+        role="tab"
+        aria-selected={packages.kind === kind.value}
+        onclick={() => packages.setKind(kind.value)}
+        >{kind.label}{#if packages.tabCounts}<span class="number">{packages.tabCounts[kind.value]}</span>{/if}</button
+      >
+    {/each}
+  </div>
   <div class="bar">
     <input
       type="search"
       aria-label="パッケージを検索"
-      placeholder={place ? 'このフォルダの中を検索' : 'したいことを入力（例: 定理を色付きの枠で囲みたい）'}
+      placeholder={place ? 'このフォルダの中を検索' : packages.kind === 'class'
+          ? '作りたい文書を入力（例: 日本語の論文、履歴書）'
+          : 'したいことを入力（例: 定理を色付きの枠で囲みたい）'}
       value={packages.text}
       oninput={(e) => packages.search(e.currentTarget.value)}
     />
@@ -86,7 +99,7 @@
   <div class="bar">
     <button
       type="button"
-      title="文書で使っているパッケージの、代わりになるものを表示"
+      title="文書で使っている{packages.kind === 'class' ? '文書クラス' : 'パッケージ'}の、代わりになるものを表示"
       disabled={!packages.catalog}
       onclick={() => packages.findAlternatives()}>今の文書から探す</button
     >
@@ -107,13 +120,15 @@
       <span>{place?.title ?? (packages.alternatives ? '今の文書から探す' : '検索結果')}</span>
       {#if place?.details}<span class="details">{place.details}</span>{/if}
       {#if packages.scope?.kind === 'folder' || packages.scope?.kind === 'favorites'}
-        <button
-          type="button"
-          class="all"
-          title="中のパッケージの \usepackage を、まとめてプリアンブルに挿入"
-          disabled={packages.scoped?.length === 0}
-          onclick={() => packages.insertAll()}>まとめて挿入</button
-        >
+        {#if packages.kind === 'package'}
+          <button
+            type="button"
+            class="all"
+            title="中のパッケージの \usepackage を、まとめてプリアンブルに挿入"
+            disabled={packages.scoped?.length === 0}
+            onclick={() => packages.insertAll()}>まとめて挿入</button
+          >
+        {/if}
         {#if packages.catalog?.texlive && missing.length > 0}
           <button
             type="button"
@@ -153,7 +168,11 @@
           {/if}
         </section>
       {:else}
-        <p class="placeholder">文書で読み込んでいるパッケージはありません（\usepackage のある文書を開いてください）</p>
+        <p class="placeholder">
+          {packages.kind === 'class'
+            ? '文書クラスを指定した文書がありません（\\documentclass のある文書を開いてください）'
+            : '文書で読み込んでいるパッケージはありません（\\usepackage のある文書を開いてください）'}
+        </p>
       {/each}
     {:else if packages.shown}
       {#if packages.searching && packages.result}
@@ -175,7 +194,7 @@
         <PackageCard {packages} {item} {topicNames} />
       {:else}
         {#if !packages.searching}
-          <p class="placeholder">パッケージはありません</p>
+          <p class="placeholder">{packages.kind === 'class' ? '文書クラス' : 'パッケージ'}はありません</p>
         {:else if packages.result}
           <p class="placeholder">
             見つかりませんでした。言い換えるか、英語で入力するか、フォルダの一覧からたどってください
@@ -188,7 +207,7 @@
         >
       {/if}
       {#if packages.searching && !packages.scope && packages.similar.length > 0}
-        <h3 class="similar">似た機能のパッケージ</h3>
+        <h3 class="similar">{packages.kind === 'class' ? '似た文書クラス' : '似た機能のパッケージ'}</h3>
         {#each packages.similar as item (item.name)}
           <PackageCard {packages} {item} {topicNames} />
         {/each}
@@ -223,6 +242,29 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
+  }
+  .kinds {
+    display: flex;
+    flex: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .kinds button {
+    height: 26px;
+    padding: 0 12px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--fg-muted);
+    font-size: 12px;
+  }
+  .kinds button[aria-selected='true'] {
+    border-bottom-color: var(--accent);
+    color: var(--fg);
+  }
+  .kinds .number {
+    margin-left: 6px;
+    color: var(--fg-muted);
+    font-size: 11px;
   }
   .bar {
     display: flex;

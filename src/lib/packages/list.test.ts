@@ -7,6 +7,7 @@ import {
   countTopics,
   describeSkipped,
   inTopic,
+  ofKind,
   rename,
   toggle,
   withRecent,
@@ -23,6 +24,7 @@ function pkg(name: string, more: Partial<Package> = {}): Package {
     styles: [name],
     classes: [],
     isClass: false,
+    inClassTab: false,
     installed: true,
     bundle: null,
     ...more,
@@ -107,4 +109,10 @@ describe('まとめて挿入', () => {
       folder: [{ name: 'f', packages: ['tl', 'b'] }],
     })
   })
+})
+
+it('タブごとに分ける。両方を含むものは両方に出す', () => {
+  const packages = [pkg('style'), pkg('class', { isClass: true, inClassTab: true }), pkg('both', { inClassTab: true })]
+  expect(names(ofKind(packages, 'package'))).toEqual(['style', 'both'])
+  expect(names(ofKind(packages, 'class'))).toEqual(['class', 'both'])
 })

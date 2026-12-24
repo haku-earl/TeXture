@@ -107,8 +107,8 @@
   {/if}
 
   <div class="actions">
-    {#if item.isClass}{@render classButton()}{/if}
-    {#if style}
+    {#if packages.kind === 'class' || !item.inClassTab}{@render classButton()}{/if}
+    {#if packages.kind === 'package' && style}
       <button type="button" class="insert" title="プリアンブルに挿入" onclick={() => packages.insert(item.name, style)}
         >\usepackage{'{'}{style}{'}'}</button
       >
@@ -120,7 +120,6 @@
         </select>
       {/if}
     {/if}
-    {#if !item.isClass}{@render classButton()}{/if}
     {#if !item.installed && packages.catalog?.texlive}
       <button
         type="button"

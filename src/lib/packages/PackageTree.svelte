@@ -13,6 +13,13 @@
   /** 名前を入力しているフォルダ。新しく作るときは name が null */
   let editing = $state<{ name: string | null; value: string } | null>(null)
 
+  /** このタブのものがある分類だけ */
+  const categories = $derived(
+    catalog.categories
+      .map((c) => ({ ...c, topics: c.topics.filter((t) => packages.counts.has(t.key)) }))
+      .filter((c) => c.topics.length > 0),
+  )
+
   function commit(e: SubmitEvent) {
     e.preventDefault()
     if (editing && packages.saveFolder(editing.value, editing.name ?? undefined)) editing = null
@@ -49,15 +56,15 @@
 <div class="tree">
   <button type="button" class="row" onclick={() => packages.openScope({ kind: 'favorites' })}>
     <span class="icon" aria-hidden="true">📌</span><span class="label">お気に入り</span>
-    <span class="count">{packages.folders.favorites.length}</span>
+    <span class="count">{packages.countOf(packages.folders.favorites)}</span>
   </button>
   <button type="button" class="row" onclick={() => packages.openScope({ kind: 'used' })}>
     <span class="icon" aria-hidden="true">📄</span><span class="label">この文書で使用中</span>
-    <span class="count">{packages.used.length}</span>
+    <span class="count">{packages.kind === 'class' ? packages.usedClasses.length : packages.used.length}</span>
   </button>
   <button type="button" class="row" onclick={() => packages.openScope({ kind: 'recent' })}>
     <span class="icon" aria-hidden="true">🕘</span><span class="label">最近挿入したもの</span>
-    <span class="count">{packages.folders.recent.length}</span>
+    <span class="count">{packages.countOf(packages.folders.recent)}</span>
   </button>
   {#each packages.folders.folder as folder (folder.name)}
     {#if editing?.name === folder.name}
@@ -66,7 +73,7 @@
       <div class="own">
         <button type="button" class="row" onclick={() => packages.openScope({ kind: 'folder', name: folder.name })}>
           <span class="icon" aria-hidden="true">🗂</span><span class="label">{folder.name}</span>
-          <span class="count">{folder.packages.length}</span>
+          <span class="count">{packages.countOf(folder.packages)}</span>
         </button>
         <button type="button" class="small" onclick={() => (editing = { name: folder.name, value: folder.name })}
           >名前</button
@@ -85,7 +92,7 @@
 
   <hr />
 
-  {#each catalog.categories as category (category.name)}
+  {#each categories as category (category.name)}
     {const expanded = $derived(packages.expanded.has(category.name))}
     <button type="button" class="row" aria-expanded={expanded} onclick={() => toggleCategory(category.name)}>
       <span class="twisty" aria-hidden="true">{expanded ? '▾' : '▸'}</span><span class="label">{category.name}</span>

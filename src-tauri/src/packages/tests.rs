@@ -85,7 +85,7 @@ fn 補助の表の_topic_は_ctan_にあるもの() {
 fn 使っているパッケージの代わりを出す() {
     let library = offline();
     let names = ["framed", "graphicx", "mystyle"].map(String::from);
-    let used = library.alternatives(&names);
+    let used = library.alternatives(&names, false);
     assert!(used[0].alternatives.contains(&"tcolorbox".to_string()));
     assert!(used[0].alternatives.contains(&"mdframed".to_string()));
     // まとめて配布されているもの同士は出さない
@@ -206,7 +206,7 @@ fn 受け入れ条件_オフラインで_tcolorbox_が上位5件に出る() {
         "{:?}",
         &found.hits[..10]
     );
-    let used = library.alternatives(&["framed".into()]);
+    let used = library.alternatives(&["framed".into()], false);
     for name in ["tcolorbox", "mdframed"] {
         assert!(used[0].alternatives.iter().any(|a| a == name), "{used:?}");
     }
@@ -254,4 +254,34 @@ fn おもな中身が文書クラスかどうか() {
         .map(|n| library.find(n).unwrap().is_class)
         .collect();
     assert_eq!(found, [true, true, true, false, false, false]);
+}
+
+#[test]
+fn 文書クラスのタブに出すもの() {
+    let entry = |name: &str, topics: &str, files: &[&str]| {
+        let files: String = files
+            .iter()
+            .map(|f| format!(" texmf-dist/tex/latex/x/{f}\n"))
+            .collect();
+        format!(
+            "name {name}\ncategory Package\nrevision 1\nrunfiles size=1\n{files}catalogue-topics {topics}\n\n"
+        )
+    };
+    let database = entry("jlreq", "japanese class", &["jlreq.cls", "x.sty"])
+        + &entry("jsclasses", "japanese", &["jsarticle.cls", "okumacro.sty"])
+        + &entry("standalone", "class", &["standalone.cls", "standalone.sty"])
+        + &entry("mdframed", "boxing", &["ltxmdf.cls", "mdframed.sty"])
+        + &entry("style", "class japanese", &["style.sty"]);
+    let library = Library::build(Some(&database), &HashSet::new(), &Default::default()).unwrap();
+    let found: Vec<bool> = ["jlreq", "jsclasses", "standalone", "mdframed", "style"]
+        .iter()
+        .map(|n| library.find(n).unwrap().in_class_tab)
+        .collect();
+    assert_eq!(found, [true, true, true, false, false]);
+
+    let used = library.alternatives(&["jsarticle".into()], true);
+    assert_eq!(used[0].package.as_deref(), Some("jsclasses"));
+    assert_eq!(used[0].alternatives, ["jlreq"]);
+    let used = library.alternatives(&["style".into()], false);
+    assert_eq!(used[0].alternatives, ["standalone", "okumacro"]);
 }

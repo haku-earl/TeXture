@@ -83,9 +83,10 @@ pub async fn package_alternatives(
     app: AppHandle,
     state: Shared<'_>,
     names: Vec<String>,
+    classes: bool,
 ) -> Result<Vec<Used>, String> {
     let (state, cache) = (Arc::clone(state.inner()), cache_dir(&app)?);
-    blocking(move || Ok(state.library(&cache)?.alternatives(&names))).await
+    blocking(move || Ok(state.library(&cache)?.alternatives(&names, classes))).await
 }
 
 /// CTAN からパッケージの一覧（`topic` があれば、その分類に属するもの）を取得し、新しい一覧を返す

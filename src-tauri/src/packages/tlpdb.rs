@@ -63,7 +63,14 @@ pub fn parse(text: &str) -> Vec<Entry> {
                 }
                 entry.description.push_str(value);
             }
-            "catalogue-topics" => entry.topics = words(),
+            // 同じ分類が 2 回書かれているものがある
+            "catalogue-topics" => {
+                for topic in value.split_whitespace() {
+                    if !entry.topics.iter().any(|t| t == topic) {
+                        entry.topics.push(topic.to_string());
+                    }
+                }
+            }
             "catalogue-also" => entry.also = words(),
             "revision" => entry.revision = value.parse().unwrap_or(0),
             _ => {}
@@ -130,7 +137,7 @@ pub fn user_database() -> Option<PathBuf> {
 mod tests {
     use super::*;
 
-    const SAMPLE: &str = "name 00texlive.config\ncategory TLCore\n\nname foo\ncategory Package\nrevision 123\ncatalogue latex-foo\nshortdesc Coloured boxes\nlongdesc First line\nlongdesc second line\ndocfiles size=1\n texmf-dist/doc/latex/foo/doc.sty\nrunfiles size=2\n texmf-dist/tex/latex/foo/foo.sty\n texmf-dist/tex/latex/foo/foo-2020-01-02.sty\n texmf-dist/tex/latex/foo/foo-2021.sty\n texmf-dist/tex/latex/foo/foo-ja.cls\ncatalogue-also bar baz\ncatalogue-topics boxing decoration\n\nname foo.windows\ncategory Package\n\nname collection-x\ncategory Collection\nshortdesc c\n\nname last\ncategory ConTeXt\n";
+    const SAMPLE: &str = "name 00texlive.config\ncategory TLCore\n\nname foo\ncategory Package\nrevision 123\ncatalogue latex-foo\nshortdesc Coloured boxes\nlongdesc First line\nlongdesc second line\ndocfiles size=1\n texmf-dist/doc/latex/foo/doc.sty\nrunfiles size=2\n texmf-dist/tex/latex/foo/foo.sty\n texmf-dist/tex/latex/foo/foo-2020-01-02.sty\n texmf-dist/tex/latex/foo/foo-2021.sty\n texmf-dist/tex/latex/foo/foo-ja.cls\ncatalogue-also bar baz\ncatalogue-topics boxing decoration boxing\n\nname foo.windows\ncategory Package\n\nname collection-x\ncategory Collection\nshortdesc c\n\nname last\ncategory ConTeXt\n";
 
     #[test]
     fn かたまりごとに読む() {

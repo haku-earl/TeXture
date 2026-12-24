@@ -37,6 +37,8 @@ pub struct Package {
     pub classes: Vec<String>,
     /// おもな中身が文書クラスか。付属の .sty があるものも含む
     pub is_class: bool,
+    /// 「文書クラス」のタブに出すか。中身の分からない未インストールのものは、分類で決める
+    pub in_class_tab: bool,
     pub installed: bool,
     /// まとめて配布されているときの、まとまりの名前
     pub bundle: Option<String>,
@@ -308,8 +310,8 @@ impl Library {
         found.into_iter().map(|f| f.1).collect()
     }
 
-    /// 文書で使っているパッケージについて、同じ分類の代わりになるものを探す
-    pub fn alternatives(&self, names: &[String]) -> Vec<Used> {
+    /// 文書で使っているパッケージ（`classes` なら文書クラス）について、同じ分類の代わりになるものを探す
+    pub fn alternatives(&self, names: &[String], classes: bool) -> Vec<Used> {
         let find = |name: &String| {
             let name = name.to_lowercase();
             self.by_name
@@ -327,7 +329,11 @@ impl Library {
                     let p = &packages[i];
                     // 使っているもの同士と、そのまとまり（graphicx に対する graphics）は除く
                     !used.contains(&i)
-                        && !(p.styles.is_empty() && p.installed)
+                        && if classes {
+                            p.in_class_tab && !p.classes.is_empty()
+                        } else {
+                            !p.is_class && !(p.styles.is_empty() && p.installed)
+                        }
                         && found.is_none_or(|f| {
                             packages[f].bundle.as_deref() != Some(&p.name)
                                 && p.bundle.as_deref() != Some(&packages[f].name)
@@ -403,6 +409,7 @@ fn collect(
                 styles,
                 classes,
                 is_class,
+                in_class_tab: false,
                 installed: true,
                 bundle: None,
             }
@@ -462,6 +469,10 @@ fn collect(
                 p.topics.push(topic.clone());
             }
         }
+    }
+    for p in &mut packages {
+        let filed = p.topics.iter().any(|t| t == "class");
+        p.in_class_tab = p.is_class || filed && (!p.classes.is_empty() || !p.installed);
     }
     packages
 }

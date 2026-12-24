@@ -339,6 +339,8 @@ export interface Package {
   classes: string[]
   /** おもな中身が文書クラスか。付属の .sty があるものも含む */
   isClass: boolean
+  /** 「文書クラス」のタブに出すか */
+  inClassTab: boolean
   installed: boolean
   /** まとめて配布されているときの、まとまりの名前 */
   bundle: string | null
@@ -401,9 +403,9 @@ export function searchPackages(text: string): Promise<PackageSearchResult> {
   return invoke('search_packages', { text })
 }
 
-/** `names` は \usepackage に書かれている名前 */
-export function packageAlternatives(names: string[]): Promise<UsedPackage[]> {
-  return invoke('package_alternatives', { names })
+/** `names` は \usepackage（`classes` なら \documentclass）に書かれている名前 */
+export function packageAlternatives(names: string[], classes: boolean): Promise<UsedPackage[]> {
+  return invoke('package_alternatives', { names, classes })
 }
 
 /** CTAN からパッケージの一覧（`topic` があれば、その分類に属するもの）を取得する */

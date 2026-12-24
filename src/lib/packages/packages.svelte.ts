@@ -14,6 +14,8 @@ import {
   countTopics,
   describeSkipped,
   inTopic,
+  type Kind,
+  ofKind,
   rename,
   type Scope,
   type Skipped,
@@ -53,6 +55,8 @@ export class PackagesController {
   /** フォルダのファイルが読めなかった理由。直すまで保存しない（利用者の書いたものを消さないため） */
   foldersError = $state<string | null>(null)
 
+  /** 開いているタブ */
+  kind = $state<Kind>('package')
   text = $state('')
   scope = $state.raw<Scope | null>(null)
   sort = $state<Sort>('relevance')
@@ -74,7 +78,8 @@ export class PackagesController {
   readonly details = new SvelteMap<string, ipc.PackageDetail>()
 
   readonly byName = $derived(new Map((this.catalog?.packages ?? []).map((p) => [p.name, p])))
-  readonly counts = $derived(countTopics(this.catalog?.packages ?? []))
+  /** このタブでの、分類ごとの件数 */
+  readonly counts = $derived(countTopics(ofKind(this.catalog?.packages ?? [], this.kind)))
   /** この文書で使っているパッケージの名前（\usepackage に書かれているもの） */
   used = $state.raw<string[]>([])
   /** この文書の文書クラス */
@@ -85,8 +90,13 @@ export class PackagesController {
     for (const p of this.catalog?.packages ?? []) for (const s of p.styles) if (!map.has(s)) map.set(s, p)
     return map
   })
+  readonly #byClass = $derived.by(() => {
+    const map = new Map<string, ipc.Package>()
+    for (const p of this.catalog?.packages ?? []) for (const c of p.classes) if (!map.has(c)) map.set(c, p)
+    return map
+  })
 
-  /** 開いているフォルダの中身 */
+  /** 開いているフォルダの中身（両方のタブの分） */
   readonly scoped = $derived.by((): ipc.Package[] | null => {
     const scope = this.scope
     if (!scope) return null
@@ -98,14 +108,14 @@ export class PackagesController {
       case 'recent':
         return this.#resolve(this.folders.recent)
       case 'used':
-        return this.#resolve(this.used)
+        return [...new Set([...this.#resolve(this.used), ...this.#resolveClasses()])]
       case 'folder':
         return this.#resolve(this.folders.folder.find((f) => f.name === scope.name)?.packages ?? [])
     }
   })
 
-  /** 一覧に出すパッケージ。検索もフォルダも無ければ null（ツリーを出す） */
-  readonly shown = $derived.by((): ipc.Package[] | null => {
+  /** 一覧に出すもの（両方のタブの分）。検索もフォルダも無ければ null（ツリーを出す） */
+  readonly #listed = $derived.by((): ipc.Package[] | null => {
     if (this.searching) {
       if (!this.result) return []
       const within = this.scoped && new Set(this.scoped.map((p) => p.name))
@@ -115,7 +125,15 @@ export class PackagesController {
     return this.scoped && arrange(this.scoped, this.sort, this.installedOnly)
   })
 
-  readonly similar = $derived(this.result ? arrange(this.#resolve(this.result.similar), 'relevance', this.installedOnly) : [])
+  readonly shown = $derived(this.#listed && ofKind(this.#listed, this.kind))
+  /** 一覧を出しているときの、タブごとの件数 */
+  readonly tabCounts = $derived(
+    this.#listed && { package: ofKind(this.#listed, 'package').length, class: ofKind(this.#listed, 'class').length },
+  )
+
+  readonly similar = $derived(
+    this.result ? arrange(ofKind(this.#resolve(this.result.similar), this.kind), 'relevance', this.installedOnly) : [],
+  )
 
   get searching(): boolean {
     return this.text.trim() !== ''
@@ -140,6 +158,21 @@ export class PackagesController {
   #resolve(names: string[]): ipc.Package[] {
     const found = names.map((n) => this.byName.get(n) ?? this.#byStyle.get(n)).filter((p) => p !== undefined)
     return [...new Set(found)]
+  }
+
+  #resolveClasses(): ipc.Package[] {
+    return this.usedClasses.map((c) => this.#byClass.get(c)).filter((p) => p !== undefined)
+  }
+
+  /** ツリーに出す、このタブでの件数 */
+  countOf(names: string[]): number {
+    return ofKind(this.#resolve(names), this.kind).length
+  }
+
+  setKind(kind: Kind) {
+    if (kind === this.kind) return
+    this.kind = kind
+    if (this.alternatives) void this.findAlternatives()
   }
 
   /** パネルを開いたときに呼ぶ。一覧は初回だけ作る */
@@ -222,8 +255,12 @@ export class PackagesController {
     this.refreshUsed()
     this.search('')
     this.scope = null
+    const kind = this.kind
+    const names = kind === 'class' ? this.usedClasses : this.used
     try {
-      this.alternatives = { used: await ipc.packageAlternatives(this.used) }
+      const used = await ipc.packageAlternatives(names, kind === 'class')
+      // 待っている間にタブが替わったら、そちらの結果に任せる
+      if (kind === this.kind) this.alternatives = { used }
     } catch (e) {
       this.#notify(String(e), true)
     }
@@ -235,10 +272,11 @@ export class PackagesController {
     this.fetching = true
     try {
       const before = this.catalog?.packages.length ?? 0
-      const countBefore = topic === null ? 0 : (this.counts.get(topic) ?? 0)
+      const size = () => (topic === null ? 0 : inTopic(this.catalog?.packages ?? [], topic).length)
+      const countBefore = size()
       this.catalog = await ipc.updateFromCtan(topic)
       const added =
-        topic === null ? this.catalog.packages.length - before : (this.counts.get(topic) ?? 0) - countBefore
+        topic === null ? this.catalog.packages.length - before : size() - countBefore
       this.#notify(added > 0 ? `CTAN から ${added} 件が加わりました` : '新しいパッケージはありませんでした', false)
       if (this.searching) this.search(this.text)
     } catch (e) {
