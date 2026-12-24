@@ -542,3 +542,58 @@ fn 行の無いパッケージの警告は読み込んでいる行を示す() {
     );
     assert_eq!((p.source.as_str(), p.line), ("siunitx", Some(3)));
 }
+
+/// よく使うパッケージの、ありがちな間違い（`tests/fixtures/package-errors/cases.txt`）。
+/// 「=== 名前」「プリアンブル」「---」「本文」の繰り返し
+#[test]
+#[ignore = "TeX Live が必要"]
+fn よく使うパッケージのエラーは辞書にある() {
+    let text = include_str!("../../../tests/fixtures/package-errors/cases.txt");
+    let cases: Vec<(&str, String)> = text
+        .split("=== ")
+        .skip(1)
+        .map(|case| {
+            let (name, rest) = case.split_once('\n').unwrap();
+            let (preamble, body) = rest.split_once("---\n").unwrap();
+            let source = format!(
+                "\\documentclass[uplatex,dvipdfmx]{{jsarticle}}\n{preamble}\\begin{{document}}\n{body}\\end{{document}}\n"
+            );
+            (name.trim(), source)
+        })
+        .collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let failed = std::sync::Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        for _ in 0..6 {
+            scope.spawn(|| {
+                while let Some((name, source)) =
+                    cases.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                {
+                    let dir = tempfile::tempdir().unwrap();
+                    std::fs::write(dir.path().join("main.tex"), source).unwrap();
+                    std::process::Command::new("uplatex")
+                        .args(["-interaction=nonstopmode", "-file-line-error", "main.tex"])
+                        .current_dir(dir.path())
+                        .stdin(std::process::Stdio::null())
+                        .output()
+                        .unwrap();
+                    let log = std::fs::read(dir.path().join("main.log")).unwrap();
+                    let problems = analyze(dir.path(), &log, &[], false);
+                    let list: Vec<String> = problems
+                        .iter()
+                        .map(|p| {
+                            let mark = if p.untranslated { "未翻訳" } else { "" };
+                            format!("  {mark}[{}] {} ← {}", p.source, p.title, p.raw)
+                        })
+                        .collect();
+                    println!("{name}\n{}", list.join("\n"));
+                    if problems.is_empty() || problems.iter().any(|p| p.untranslated) {
+                        failed.lock().unwrap().push(name.to_string());
+                    }
+                }
+            });
+        }
+    });
+    let failed = failed.into_inner().unwrap();
+    assert!(failed.is_empty(), "{failed:#?}");
+}

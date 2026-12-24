@@ -1,0 +1,442 @@
+=== amsmath: align の外の \intertext
+\usepackage{amsmath}
+---
+\intertext{あ}
+=== amsmath: 列が多すぎる
+\usepackage{amsmath}
+---
+\begin{equation}\begin{split} a &= b & c \end{split}\end{equation}
+=== amsmath: gather の中の &
+\usepackage{amsmath}
+---
+\begin{multline} a & b \\ c \end{multline}
+=== amsmath: \tag が 2 つ
+\usepackage{amsmath}
+---
+\begin{equation} a \tag{1}\tag{2} \end{equation}
+=== amsmath: 使えない場所の \tag
+\usepackage{amsmath}
+---
+$a \tag{1}$
+=== amsmath: \label が 2 つ
+\usepackage{amsmath}
+---
+\begin{equation} a \label{x}\label{y} \end{equation}
+=== amsmath: 数式の外の \text 用の命令
+\usepackage{amsmath}
+---
+\dfrac{1}{2} \binom{a}{b}
+=== amsmath: \numberwithin
+\usepackage{amsmath}
+\numberwithin{equation}{nothing}
+---
+あ
+=== amsmath: split を単独で使う
+\usepackage{amsmath}
+---
+\begin{split} a \end{split}
+=== amsmath: \displaybreak の場所
+\usepackage{amsmath}
+---
+\begin{equation} a \displaybreak \end{equation} \displaybreak
+=== amsmath: equation の中の align
+\usepackage{amsmath}
+---
+\begin{equation}\begin{align} a &= b \end{align}\end{equation}
+=== amsmath: 行列の列が多い
+\usepackage{amsmath}
+---
+$\begin{pmatrix} 1&2&3&4&5&6&7&8&9&10&11 \end{pmatrix}$
+=== siunitx: 数でない文字
+\usepackage{siunitx}
+---
+\num{abc}
+=== siunitx: 数と文字
+\usepackage{siunitx}
+---
+\qty{1.2.3}{m}
+=== siunitx: 接頭語だけ
+\usepackage{siunitx}
+---
+\unit{\kilo}
+=== siunitx: 接頭語が 2 つ
+\usepackage{siunitx}
+---
+\unit{\kilo\milli\metre}
+=== siunitx: べきが 2 つ
+\usepackage{siunitx}
+---
+\unit{\metre\squared\cubed}
+=== siunitx: 先頭の \squared
+\usepackage{siunitx}
+---
+\unit{\squared\metre}
+=== siunitx: 知らない設定
+\usepackage{siunitx}
+\sisetup{nothing=1}
+---
+\num{1}
+=== siunitx: 選べない値
+\usepackage{siunitx}
+\sisetup{per-mode=foo}
+---
+\num{1}
+=== siunitx: 角度
+\usepackage{siunitx}
+---
+\ang{1;2;3;4} \ang{-1;-2;3}
+=== siunitx: 古い設定
+\usepackage{siunitx}
+\sisetup{number-unit-product={\,}, inter-unit-separator={\,}, separate-uncertainty}
+---
+\num{1}
+=== siunitx: 複素数
+\usepackage{siunitx}
+---
+\complexnum{1+i+i}
+=== siunitx: 知らない単位
+\usepackage{siunitx}
+---
+\qty{1}{\nothing}
+=== siunitx: \per だけ
+\usepackage{siunitx}
+---
+\unit{\metre\per}
+=== siunitx: 文字の単位を禁止
+\usepackage{siunitx}
+\sisetup{parse-units=true,forbid-literal-units=true}
+---
+\unit{m/s}
+=== siunitx: \DeclareSIUnit の書き忘れ
+\usepackage{siunitx}
+\sisetup{exponent-to-prefix}
+---
+\qty{1e5}{\metre} \qtylist{1;2}{m} \numrange{1}{a}
+=== tcolorbox: 知らない設定
+\usepackage{tcolorbox}
+---
+\begin{tcolorbox}[nothing=1]あ\end{tcolorbox}
+=== tcolorbox: skins の無い enhanced
+\usepackage{tcolorbox}
+---
+\begin{tcolorbox}[enhanced]あ\end{tcolorbox}
+=== tcolorbox: breakable の読み込み忘れ
+\usepackage{tcolorbox}
+---
+\begin{tcolorbox}[breakable]あ\end{tcolorbox}
+=== tcolorbox: 知らないライブラリ
+\usepackage{tcolorbox}
+\tcbuselibrary{nothing}
+---
+あ
+=== tcolorbox: 定理の読み込み忘れ
+\usepackage{tcolorbox}
+\newtcbtheorem{thm}{定理}{}{th}
+---
+あ
+=== tcolorbox: 同じ環境を 2 回
+\usepackage{tcolorbox}
+\newtcolorbox{mybox}{colback=white}
+\newtcolorbox{mybox}{colback=white}
+---
+あ
+=== tcolorbox: \tcbox の中の \tcblower
+\usepackage{tcolorbox}
+---
+\tcbox{あ\tcblower い}
+=== tcolorbox: capture
+\usepackage{tcolorbox}
+---
+\begin{tcolorbox}[capture=foo]あ\end{tcolorbox}
+=== tcolorbox: fitbox
+\usepackage{tcolorbox}
+---
+\begin{tcolorbox}[capture=fitbox]あ\end{tcolorbox}
+=== tcolorbox: 知らない色
+\usepackage{tcolorbox}
+---
+\begin{tcolorbox}[colback=foo]あ\end{tcolorbox}
+=== tcolorbox: 長さの誤り
+\usepackage{tcolorbox}
+---
+\begin{tcolorbox}[boxrule=foo]あ\end{tcolorbox}
+=== tcolorbox: 番号が 2 重
+\usepackage{tcolorbox}
+\newtcolorbox[auto counter]{abox}{}
+\newtcolorbox[auto counter]{abox}{}
+---
+あ
+=== tcolorbox: 入れ子の表示モード
+\usepackage{tcolorbox}
+\tcbuselibrary{listings}
+---
+\begin{tcblisting}{listing onlyx}
+a
+\end{tcblisting}
+=== listings: 知らない言語
+\usepackage{listings}
+---
+\begin{lstlisting}[language=foo]
+a
+\end{lstlisting}
+=== listings: 知らない設定
+\usepackage{listings}
+\lstset{nothing=1}
+---
+あ
+=== listings: ファイルが無い
+\usepackage{listings}
+---
+\lstinputlisting{nothing.c}
+=== listings: \lstinline が閉じていない
+\usepackage{listings}
+---
+\lstinline|abc
+
+あ
+=== listings: tabsize
+\usepackage{listings}
+\lstset{tabsize=0}
+---
+\begin{lstlisting}
+a
+\end{lstlisting}
+=== listings: columns
+\usepackage{listings}
+\lstset{columns=foo}
+---
+\begin{lstlisting}
+a
+\end{lstlisting}
+=== listings: 数の誤り
+\usepackage{listings}
+\lstset{numbers=foo}
+---
+\begin{lstlisting}
+a
+\end{lstlisting}
+=== listings: 環境が 2 重
+\usepackage{listings}
+\lstnewenvironment{code}{}{}
+\lstnewenvironment{code}{}{}
+---
+あ
+=== listings: 区切りの種類
+\usepackage{listings}
+\lstset{morestring=[x]", morecomment=[z]{//}}
+---
+\begin{lstlisting}
+a
+\end{lstlisting}
+=== listings: frame と style
+\usepackage{listings}
+\lstset{style=foo}
+---
+\begin{lstlisting}
+a
+\end{lstlisting}
+=== listings: 終わりだけ
+\usepackage{listings}
+---
+\end{lstlisting}
+=== TikZ: calc の読み込み忘れ
+\usepackage{tikz}
+---
+\begin{tikzpicture}\draw ($(0,0)+(1,1)$) -- (1,0);\end{tikzpicture}
+=== TikZ: let
+\usepackage{tikz}
+---
+\begin{tikzpicture}\draw let \p1=(1,1) in (0,0) -- (\p1);\end{tikzpicture}
+=== TikZ: 知らない形
+\usepackage{tikz}
+---
+\begin{tikzpicture}\node[shape=foo] {a};\end{tikzpicture}
+=== TikZ: 知らない座標系
+\usepackage{tikz}
+---
+\begin{tikzpicture}\draw (foo cs:x=1) -- (1,0);\end{tikzpicture}
+=== TikZ: 知らない装飾
+\usepackage{tikz}
+\usetikzlibrary{decorations.pathmorphing}
+---
+\begin{tikzpicture}\draw[decorate,decoration=foo] (0,0) -- (1,0);\end{tikzpicture}
+=== TikZ: 装飾の読み込み忘れ
+\usepackage{tikz}
+---
+\begin{tikzpicture}\draw[decorate,decoration=snake] (0,0) -- (1,0);\end{tikzpicture}
+=== TikZ: 知らないライブラリ
+\usepackage{tikz}
+\usetikzlibrary{nothing}
+---
+あ
+=== TikZ: 知らない模様
+\usepackage{tikz}
+---
+\begin{tikzpicture}\fill[pattern=dots] (0,0) rectangle (1,1);\end{tikzpicture}
+=== TikZ: 名前の無い模様
+\usepackage{tikz}
+\usetikzlibrary{patterns}
+---
+\begin{tikzpicture}\fill[pattern=foo] (0,0) rectangle (1,1);\end{tikzpicture}
+=== TikZ: 円の書き方
+\usepackage{tikz}
+---
+\begin{tikzpicture}\draw (0,0) circle [foo=1];\draw (0,0) circle;\end{tikzpicture}
+=== TikZ: 円弧
+\usepackage{tikz}
+---
+\begin{tikzpicture}\draw (0,0) arc (0:90);\draw (0,0) arc (0:90:1cm and 2);\end{tikzpicture}
+=== TikZ: 極座標
+\usepackage{tikz}
+---
+\begin{tikzpicture}\draw (0,0) -- (30:1cm and 2);\draw (0,0) ellipse (1cm and 2);\end{tikzpicture}
+=== TikZ: 交点
+\usepackage{tikz}
+\usetikzlibrary{intersections}
+---
+\begin{tikzpicture}\path[name path=a] (0,0) -- (1,1);\fill[name intersections={of=a and b}] (intersection-1) circle (1pt);\end{tikzpicture}
+=== TikZ: 交点が無い
+\usepackage{tikz}
+\usetikzlibrary{intersections}
+---
+\begin{tikzpicture}\path[name path=a] (0,0) -- (1,1);\path[name path=b] (3,0) -- (4,0);\fill[name intersections={of=a and b}] (intersection-1) circle (1pt);\end{tikzpicture}
+=== TikZ: ゼロで割る
+\usepackage{tikz}
+---
+\begin{tikzpicture}\draw (0,0) -- ({1/0},0);\end{tikzpicture}
+=== TikZ: 式の誤り
+\usepackage{tikz}
+---
+\begin{tikzpicture}\draw (0,0) -- ({foo(1)},0) -- ({1+},1) -- ({sqrt(-1)},0) -- ({ln(0)},0);\end{tikzpicture}
+=== TikZ: 錨の名前
+\usepackage{tikz}
+---
+\begin{tikzpicture}\node (a) {A};\draw (a.foo) -- (1,0);\end{tikzpicture}
+=== TikZ: 錨の指定
+\usepackage{tikz}
+---
+\begin{tikzpicture}\node[anchor=foo] (a) {A};\end{tikzpicture}
+=== TikZ: 描画の外
+\usepackage{tikz}
+---
+\draw (0,0) -- (1,1);
+=== TikZ: \node の外の文字
+\usepackage{tikz}
+---
+\begin{tikzpicture}\draw (0,0) to[out=foo] (1,1) foo (2,2);\end{tikzpicture}
+=== TikZ: \foreach
+\usepackage{tikz}
+---
+\begin{tikzpicture}\foreach \x {1,2} \draw (\x,0) -- (\x,1);\end{tikzpicture}
+=== TikZ: 角度の読み込み忘れ
+\usepackage{tikz}
+---
+\begin{tikzpicture}\coordinate (a) at (1,0);\coordinate (b) at (0,0);\coordinate (c) at (0,1);\pic[draw] {angle=a--b--c};\end{tikzpicture}
+=== TikZ: right=of
+\usepackage{tikz}
+---
+\begin{tikzpicture}\node (a) {A};\node[right=of a] {B};\node[below right=1cm of z] {C};\end{tikzpicture}
+=== TikZ: 行列の区切り
+\usepackage{tikz}
+---
+\begin{tikzpicture}\matrix {\node{a}; & \node{b}; \\ };\matrix[matrix of nodes] {a & b \\};\end{tikzpicture}
+=== TikZ: 色の誤り
+\usepackage{tikz}
+---
+\begin{tikzpicture}\draw[foo!50!bar] (0,0) -- (1,0);\shade[ball color=foo] (0,0) circle (1);\end{tikzpicture}
+=== TikZ: 閉じ忘れ
+\usepackage{tikz}
+---
+\begin{tikzpicture}\draw (0,0) -- (1,0;\end{tikzpicture}
+=== TikZ: plot
+\usepackage{tikz}
+---
+\begin{tikzpicture}\draw plot foo;\draw plot[domain=0:1] file {nothing.dat};\end{tikzpicture}
+=== TikZ: カレンダーと graph
+\usepackage{tikz}
+---
+\begin{tikzpicture}\graph {a -> b};\calendar[dates=2020-01-01 to 2020-01-31];\end{tikzpicture}
+=== TikZ: child
+\usepackage{tikz}
+---
+\begin{tikzpicture}\draw (0,0) edge (1,1) edge;\node {a} child node;\end{tikzpicture}
+=== pgfplots: ファイルが無い
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+---
+\begin{tikzpicture}\begin{axis}\addplot table {nothing.dat};\end{axis}\end{tikzpicture}
+=== pgfplots: 列の名前
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+---
+\begin{tikzpicture}\begin{axis}\addplot table[x=foo,y=bar] {a b\\1 2\\};\end{axis}\end{tikzpicture}
+=== pgfplots: 列の名前（データを直接書く）
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+---
+\begin{tikzpicture}\begin{axis}\addplot table[x=foo,y=b,row sep=\\] {a b\\1 2\\3 4\\};\end{axis}\end{tikzpicture}
+=== pgfplots: compat
+\usepackage{pgfplots}
+\pgfplotsset{compat=9.99}
+---
+\begin{tikzpicture}\begin{axis}\addplot {x};\end{axis}\end{tikzpicture}
+=== pgfplots: compat を書かない
+\usepackage{pgfplots}
+---
+\begin{tikzpicture}\begin{axis}\addplot {x};\end{axis}\end{tikzpicture}
+=== pgfplots: 知らない設定
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+---
+\begin{tikzpicture}\begin{axis}[nothing=1,xmin=a]\addplot[foo=1] {x};\end{axis}\end{tikzpicture}
+=== pgfplots: 式の誤り
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+---
+\begin{tikzpicture}\begin{axis}\addplot {foo(x)};\addplot {y};\addplot {ln(x)};\end{axis}\end{tikzpicture}
+=== pgfplots: 対数軸の負の数
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+---
+\begin{tikzpicture}\begin{loglogaxis}\addplot coordinates {(-1,1) (0,2)};\end{loglogaxis}\end{tikzpicture}
+=== pgfplots: 座標の書き方
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+---
+\begin{tikzpicture}\begin{axis}\addplot coordinates {(1,2) (3)};\addplot coordinates {(a,b)};\addplot coordinates {1,2};\end{axis}\end{tikzpicture}
+=== pgfplots: 軸の範囲
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+---
+\begin{tikzpicture}\begin{axis}[xmin=1,xmax=1]\addplot coordinates {(1,2) (1,2)};\end{axis}\end{tikzpicture}
+=== pgfplots: axis の外の \addplot
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+---
+\begin{tikzpicture}\addplot {x};\end{tikzpicture}
+=== pgfplots: 文字の軸
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+---
+\begin{tikzpicture}\begin{axis}[symbolic x coords={a,b}]\addplot coordinates {(a,1) (c,2)};\end{axis}\end{tikzpicture}
+=== pgfplots: 曲面
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+---
+\begin{tikzpicture}\begin{axis}\addplot3[surf] coordinates {(0,0,0) (1,0,0) (0,1,0)};\addplot3[surf,mesh/rows=2] {x*y};\end{axis}\end{tikzpicture}
+=== pgfplots: ライブラリ
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{nothing}
+---
+\begin{tikzpicture}\begin{axis}[ybar stacked]\addplot fill between[of=a and b];\end{axis}\end{tikzpicture}
+=== pgfplots: カラーマップ
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+---
+\begin{tikzpicture}\begin{axis}[colormap/foo,colormap name=bar]\addplot3[surf] {x*y};\end{axis}\end{tikzpicture}
+=== pgfplots: \label
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+---
+\begin{tikzpicture}\begin{axis}\label{a}\addplot {x}\label{b};\legend{a,b\\};\addplot {x} \closedcycle\end{axis}\end{tikzpicture}

@@ -532,6 +532,439 @@ hint = '先に出ているエラーから直してください。'
 
 # ---- パッケージのエラー ----
 
+# amsmath
+
+[[rule]]
+pattern = '''^Erroneous nesting of equation structures'''
+title = '別行の数式の中に、別行の数式があります'
+hint = 'equation の中では align の代わりに aligned を、gather の代わりに gathered を使ってください。外側の equation を消してもかまいません。'
+
+[[rule]]
+pattern = '''^\\begin\{(split|aligned|gathered|alignedat)\} won't work here'''
+title = '$1 は、数式の中でしか使えません'
+hint = '\begin{equation} と \end{equation} の間に書いてください。'
+
+[[rule]]
+pattern = '''^Multiple \\tag'''
+title = '1 つの式に \tag が 2 つ以上あります'
+hint = '\tag を 1 つにしてください。式ごとに番号を付けるときは align を使います。'
+
+[[rule]]
+pattern = '''^\\tag not allowed here'''
+title = 'ここでは \tag を使えません'
+hint = '\tag は equation や align など、番号の付く別行の数式の中で使います。'
+
+[[rule]]
+pattern = '''^Multiple \\label's: label '(.+?)' will be lost'''
+title = '1 つの式に \label が 2 つ以上あります'
+hint = '「$1」は使われません。\label を 1 つにしてください。'
+
+[[rule]]
+pattern = '''^Invalid use of \\intertext'''
+title = 'ここでは \intertext を使えません'
+hint = '\intertext は align や gather の中の、\\ の直後に書きます。'
+
+[[rule]]
+pattern = '''^Invalid use of \\displaybreak'''
+title = 'ここでは \displaybreak を使えません'
+hint = '\displaybreak は align や gather の中の、\\ の直前に書きます。'
+
+[[rule]]
+pattern = '''^Invalid use of (\\[A-Za-z]+)'''
+title = 'ここでは $1 を使えません'
+
+[[rule]]
+pattern = '''^Extra & on this line'''
+title = '数式の列の区切り & が多すぎます'
+hint = '1 行の & の数を減らすか、改行の \\ を忘れていないか確認してください。'
+
+[[rule]]
+pattern = '''^(\\[A-Za-z]+) allowed only in math mode'''
+title = '$1 は、数式の中でしか使えません'
+hint = '$ … $ で囲むなど、数式の中に書いてください。'
+
+# LaTeX3 の設定（siunitx など）
+
+[[rule]]
+pattern = '''^The key '(?:[^']*/)?([^'/]+)' is unknown and is being ignored'''
+title = 'オプション「$1」はありません'
+hint = 'オプションの綴りを確認してください。パッケージの古い版の名前かもしれません。この設定は無視されます。'
+
+[[rule]]
+pattern = '''^Key '(?:[^']*/)?([^'/]+)' accepts only a fixed set of choices'''
+title = 'オプション「$1」に、選べない値が指定されています'
+hint = '使える値をパッケージのマニュアルで確認してください。'
+
+[[rule]]
+pattern = '''^Key '(?:[^']*/)?([^'/]+)' accepts boolean values only'''
+title = 'オプション「$1」には true か false を指定してください'
+
+[[rule]]
+pattern = '''^The key '(?:[^']*/)?([^'/]+)' requires a value'''
+title = 'オプション「$1」には値が必要です'
+hint = '「$1=値」のように書いてください。'
+
+[[rule]]
+pattern = '''^Too many '(.+?)' separators in argument'''
+title = '引数の中の区切り「$1」が多すぎます'
+hint = '区切りの数を減らしてください。siunitx の \ang なら、\ang{度;分;秒} の 3 つまでです。'
+
+# siunitx
+
+[[rule]]
+pattern = '''^Invalid number '(.*?)'\.?$'''
+title = '「$1」を数として読み取れません'
+hint = '\num や \qty の 1 つ目の { } には、1.23 や 1.2e3 のような数だけを書いてください。文字を入れるときは parse-numbers = false を付けます。'
+
+[[rule]]
+pattern = '''^Found prefix part with no unit'''
+title = '\kilo などの接頭語の後ろに、単位がありません'
+hint = '\kilo\metre のように、すぐ後ろに単位を書いてください。'
+
+[[rule]]
+pattern = '''^Found per part with no unit'''
+title = '\per の後ろに、単位がありません'
+hint = '\metre\per\second のように、すぐ後ろに単位を書いてください。'
+
+[[rule]]
+pattern = '''^Found (?:power|qualifier) part before first unit: (\\\w+)'''
+title = '$1 の前に、単位がありません'
+hint = '\metre\squared のように、単位の後ろに書いてください。単位の前に置くのは \square や \cubic です。'
+
+[[rule]]
+pattern = '''^Duplicate \w+ part: (\\\w+)'''
+title = '1 つの単位に、$1 と同じ種類のものがもう付いています'
+hint = '\kilo などの接頭語も \squared などの累乗も、1 つの単位に 1 つだけです。'
+
+[[rule]]
+pattern = '''^Literal units disabled'''
+title = '単位を「m/s」のような文字で書けない設定になっています'
+hint = '\metre\per\second のように命令で書くか、forbid-literal-units の設定を外してください。'
+
+[[rule]]
+pattern = '''^Exponent '(.+?)' cannot be converted into a symbolic prefix'''
+title = '10 の $1 乗に当たる接頭語がありません'
+hint = '10 の 3 乗（キロ）や 6 乗（メガ）など、接頭語のある指数に直すか、exponent-to-prefix の設定を外してください。'
+
+[[rule]]
+pattern = '''^Prefix '(.+?)' does not have a numerical value'''
+title = '接頭語「$1」に、対応する数がありません'
+
+[[rule]]
+pattern = '''^Multiple signs given for arc angle'''
+title = '角度に、符号が 2 つ以上あります'
+hint = '\ang{-1;2;3} のように、符号は先頭に 1 つだけ付けてください。'
+
+[[rule]]
+pattern = '''^Duplicate complex root in "(.+?)"'''
+title = '複素数「$1」に、i が 2 つ以上あります'
+
+[[rule]]
+pattern = '''^Invalid polar form "(.+?)"'''
+title = '複素数の極形式「$1」を読み取れません'
+hint = '「大きさ:角度」の形で書いてください。'
+
+[[rule]]
+pattern = '''^Option "(.+?)" has been deprecated in this release\.\s*Use "(.+?)" as a replacement'''
+title = 'オプション「$1」は、古い書き方です'
+hint = '代わりに「$2」を使ってください。'
+
+[[rule]]
+pattern = '''^Option "(.+?)" has been (?:deprecated|removed) in this release'''
+title = 'オプション「$1」は、今の版では使えません（または古い書き方です）'
+hint = '代わりの書き方をパッケージのマニュアルで確認してください。'
+
+[[rule]]
+pattern = '''^Unit macro (\\\w+) has been deprecated in this release'''
+title = '単位 $1 は、国際単位系から外されました'
+hint = '必要なら \DeclareSIUnit で自分で定義してください。'
+
+[[rule]]
+pattern = '''^Option '(.+?)' only available in the preamble'''
+title = 'オプション「$1」は、プリアンブルでしか使えません'
+hint = '\begin{document} より前に書いてください。'
+
+# tcolorbox
+
+[[rule]]
+pattern = '''^I do not know the key '/tcb/breakable\b'''
+title = 'breakable を使うには、ライブラリの読み込みが必要です'
+hint = 'プリアンブルに \tcbuselibrary{breakable} を書いてください。'
+
+[[rule]]
+pattern = '''^I do not know the key '/tcb/(enhanced\b[^'/]*|skin|drop [^'/]*shadow[^'/]*|attach boxed title[^'/]*|boxed title style|borderline[^'/]*|overlay[^'/]*|underlay[^'/]*|interior style|frame style|watermark[^'/]*|frame hidden)[/']'''
+title = '「$1」を使うには、ライブラリの読み込みが必要です'
+hint = 'プリアンブルに \tcbuselibrary{skins} を書いてください。'
+
+[[rule]]
+pattern = '''^You need to load [`'](.+?)' library to use'''
+title = 'ライブラリ $1 の読み込みが必要です'
+hint = 'プリアンブルに \tcbuselibrary{$1} を書いてください。'
+
+[[rule]]
+pattern = '''^\\tcblower cannot be used for'''
+title = '\tcbox の中では \tcblower を使えません'
+hint = '上下に分けるときは、\tcbox の代わりに tcolorbox 環境を使ってください。'
+
+[[rule]]
+pattern = '''^Unknown capture mode [`'](.+?)'(?:[ .,]|$)'''
+title = 'capture に「$1」は指定できません'
+hint = 'minipage、hbox、fitbox のどれかを指定してください。'
+
+[[rule]]
+pattern = '''^Auto counter for environment '(.+?)' already defined'''
+title = '環境「$1」が、番号付きで 2 回定義されています'
+hint = '片方の \newtcolorbox を消すか、名前を変えてください。'
+
+# listings
+
+[[rule]]
+pattern = '''^Couldn't load requested language'''
+title = 'コードの言語の指定が正しくありません'
+hint = 'language= の綴りを確認してください（大文字小文字は区別しません。例: Python、C++、Java）。listings が知らない言語は \lstdefinelanguage で定義します。'
+
+[[rule]]
+pattern = '''^Couldn't load requested style'''
+title = 'コードのスタイルの指定が正しくありません'
+hint = 'style= の綴りと、\lstdefinestyle で定義しているかを確認してください。'
+
+[[rule]]
+pattern = '''^language (.+?) undefined'''
+title = 'コードの言語「$1」はありません'
+hint = 'language= の綴りを確認するか、\lstdefinelanguage で定義してください。'
+
+[[rule]]
+pattern = '''^style (.+?) undefined'''
+title = 'コードのスタイル「$1」はありません'
+hint = '\lstdefinestyle{$1}{…} で定義してください。'
+
+[[rule]]
+pattern = '''^(?:lstinline|lstMakeShortInline) ended by EOL'''
+title = '\lstinline が、行の終わりまでに閉じられていません'
+hint = '\lstinline|…| のように、同じ記号で囲んで 1 行に収めてください。'
+
+[[rule]]
+pattern = '''^value [`'](.+?)' for keyword [`'](.+?)' not supported'''
+title = '「$2」に「$1」は指定できません'
+hint = 'numbers なら none、left、right のどれかです。'
+
+[[rule]]
+pattern = '''^Strict positive integer expected'''
+title = 'tabsize には 1 以上の整数を指定してください'
+
+[[rule]]
+pattern = '''^Illegal type [`'](.+?)'\.?$'''
+title = '文字列やコメントの種類「$1」が正しくありません'
+hint = 'morestring なら [b] や [d]、morecomment なら [l]（行の終わりまで）や [s]（始まりと終わりの記号）などを指定します。'
+
+[[rule]]
+pattern = '''^Unknown column format [`'](.+?)'(?:[ .,]|$)'''
+title = 'columns に「$1」は指定できません'
+hint = 'fixed、flexible、spaceflexible、fullflexible のどれかを指定してください。'
+
+[[rule]]
+pattern = '''^Environment [`'](.+?)' already defined'''
+title = '環境「$1」は、もう定義されています'
+hint = '名前を変えるか、同じ定義が 2 つ無いか確認してください。'
+
+# TikZ
+
+[[rule]]
+pattern = '''^You need to say \\usetikzlibrary\{(.+?)\}'''
+title = 'TikZ のライブラリ $1 の読み込みが必要です'
+hint = 'プリアンブルに \usetikzlibrary{$1} を書いてください。'
+
+[[rule]]
+pattern = '''^You need to load a\s+decoration library'''
+title = '線の飾りを使うには、ライブラリの読み込みが必要です'
+hint = 'snake や zigzag なら \usetikzlibrary{decorations.pathmorphing}、brace なら \usetikzlibrary{decorations.pathreplacing} をプリアンブルに書いてください。'
+
+[[rule]]
+pattern = '''^I do not know the key '/(?:tikz|pgf)/decoration(?:/|')'''
+title = '線の飾りの指定が正しくありません'
+hint = '飾りの名前の綴りと、ライブラリの読み込みを確認してください。snake や zigzag なら \usetikzlibrary{decorations.pathmorphing}、brace なら \usetikzlibrary{decorations.pathreplacing} が必要です。'
+
+[[rule]]
+pattern = '''^I did not find the tikz library '(.+?)'(?:[ .,]|$)'''
+title = 'TikZ のライブラリ「$1」がありません'
+hint = '\usetikzlibrary に書いた名前の綴りを確認してください。'
+
+[[rule]]
+pattern = '''^I do not know the key '/tikz/(angle|right angle)\b'''
+title = '角の記号を使うには、ライブラリの読み込みが必要です'
+hint = 'プリアンブルに \usetikzlibrary{angles,quotes} を書いてください。'
+
+[[rule]]
+pattern = '''^I do not know the key '/tikz/pics/(angle|right angle)\b'''
+title = '角の記号を使うには、ライブラリの読み込みが必要です'
+hint = 'プリアンブルに \usetikzlibrary{angles,quotes} を書いてください。'
+
+[[rule]]
+pattern = '''^I do not know the key '/tikz/(matrix of (?:math )?nodes)\b'''
+title = '「$1」を使うには、ライブラリの読み込みが必要です'
+hint = 'プリアンブルに \usetikzlibrary{matrix} を書いてください。'
+
+[[rule]]
+pattern = '''^I do not know the key '/tikz/(name path|name intersections)\b'''
+title = '交点を求めるには、ライブラリの読み込みが必要です'
+hint = 'プリアンブルに \usetikzlibrary{intersections} を書いてください。'
+
+[[rule]]
+pattern = '''^I do not know the path named [`'](.+?)'(?:[ .,]|$)'''
+title = '「$1」という名前の線がありません'
+hint = '\draw[name path=$1] … のように、使う前に名前を付けてください。'
+
+[[rule]]
+pattern = '''^No shape named [`']' is known'''
+title = '座標が ( ) の中に書かれていません'
+hint = '(1, 2) や (名前) のように書いてください。'
+
+[[rule]]
+pattern = '''^No shape named [`']intersection-(\d+)' is known'''
+title = '$1 番目の交点がありません'
+hint = '2 つの線がその数だけ交わっているか確認してください。'
+
+[[rule]]
+pattern = '''^Unknown shape [`']+(.+?)\.?'' Using'''
+title = 'ノードの形「$1」はありません'
+hint = '綴りを確認してください。ellipse や diamond には \usetikzlibrary{shapes.geometric} が必要です。長方形として描かれます。'
+
+[[rule]]
+pattern = '''^Unknown coordinate system '(.+?)'(?:[ .,]|$)'''
+title = '座標の書き方「$1」はありません'
+hint = '( ) の中の綴りを確認してください。'
+
+[[rule]]
+pattern = '''^You cannot mix dimensions? and dimensionless values'''
+title = '単位の付いた数と付いていない数が混ざっています'
+hint = '(30:1cm and 2cm) のように両方に単位を付けるか、両方とも付けないでください。'
+
+[[rule]]
+pattern = '''^Undefined pattern [`'](.+?)'\.?'''
+title = '塗りつぶしの模様「$1」はありません'
+hint = '綴りを確認してください（例: dots、north east lines、crosshatch）。'
+
+[[rule]]
+pattern = '''^Undefined fading '(.+?)'\.?'''
+title = 'ぼかし「$1」はありません'
+
+[[rule]]
+pattern = '''^\(, \+, coordinate, pic, or node expected'''
+title = 'TikZ の edge や to の先に、座標がありません'
+hint = 'edge (名前) や to (1, 0) のように、行き先を書いてください。'
+
+[[rule]]
+pattern = '''^Cannot parse this (?:node|plotting data)'''
+title = 'TikZ の書き方を読み取れません'
+hint = '\node (名前) at (x, y) {文字}; のように、( ) { } と ; がそろっているか確認してください。'
+
+[[rule]]
+pattern = '''^Unknown \(meta-\)decoration '(.+?)'(?:[ .,]|$)'''
+title = '線の飾り「$1」はありません'
+hint = '綴りと、必要なライブラリ（decorations.pathmorphing など）を読み込んでいるかを確認してください。'
+
+[[rule]]
+pattern = '''^Extra options not allowed for clipping path command'''
+title = '\clip には、描き方のオプションを付けられません'
+hint = '\clip の [ ] を消し、枠を描くときは別の \draw で描いてください。'
+
+[[rule]]
+pattern = '''^Plot data file [`'](.+?)' not found'''
+title = 'データファイル「$1」が見つかりません'
+hint = 'ファイル名とフォルダを確認してください。場所はルートファイルのフォルダからの相対パスで書きます。'
+
+[[rule]]
+pattern = '''^(?:You've asked me to divide [`'](.+?)' by|You asked me to calculate [`'](.+?)', but I cannot divide)'''
+title = '座標や長さの計算で、0 で割っています'
+hint = '割る数が 0 にならないようにしてください。\foreach の最初の値が 0 のことがよくあります。'
+
+[[rule]]
+pattern = '''^I cannot calculate the (logarithm|square-root) of'''
+title = '計算できない数の対数か平方根を求めています'
+hint = '対数は正の数、平方根は 0 以上の数だけです。グラフなら domain= で範囲を絞ってください。'
+
+[[rule]]
+pattern = '''^(?:Could not parse input '(.*?)' as a floating point number|Sorry, an internal routine of the floating point unit got an ill-formatted floating point number)'''
+title = 'グラフや計算の数を読み取れません'
+hint = '数を書くところに文字が入っていないか、データファイルの列や区切りが合っているか確認してください。'
+
+# pgfplots
+
+[[rule]]
+pattern = '''^running in backwards compatibility mode'''
+title = 'pgfplots の compat が指定されていないので、古い版の動作になっています'
+hint = 'プリアンブルに \pgfplotsset{compat=1.18} のように書いてください。'
+
+[[rule]]
+pattern = '''^Sorry, 'compat=(.+?)' is unknown in this context\. Please use at most 'compat=(.+?)'(?:[ .,]|$)'''
+title = 'compat に「$1」は指定できません'
+hint = 'この pgfplots で使えるのは compat=$2 までです。'
+
+[[rule]]
+pattern = '''^Could not read table file '([^"'\\]+)' in'''
+title = 'データファイル「$1」を読めません'
+hint = 'ファイル名とフォルダを確認してください。場所はルートファイルのフォルダからの相対パスで書きます。'
+
+[[rule]]
+pattern = '''^Could not read table file '''
+title = 'グラフのデータを読めません'
+hint = 'データを直接書くときは、table[row sep=\\] {…} のように行の区切りを指定するか、1 行ずつ改行して書いてください。'
+
+[[rule]]
+pattern = '''^Sorry, could not retrieve column '(.*?)' from table'''
+title = 'データに「$1」という列がありません'
+hint = 'x= や y= に書いた列の名前と、データの 1 行目を確認してください。コンマ区切りなら table[col sep=comma] が必要です。'
+
+[[rule]]
+pattern = '''^Sorry, the requested column number '(.*?)' in table'''
+title = 'データの列が足りません'
+hint = 'データの列の数と区切りを確認してください。コンマ区切りなら col sep=comma、行の区切りが \\ なら row sep=\\ が必要です。'
+
+[[rule]]
+pattern = '''^Sorry, the input coordinate [`'](.+?)' has not been defined with '(symbolic [xyz] coords)'''
+title = '軸の項目に「$1」がありません'
+hint = '$2 に書いた名前と、データの名前をそろえてください（空白も区別します）。'
+
+[[rule]]
+pattern = '''^Sorry, you can't use '(\w)' in this context'''
+title = '\addplot の式で $1 は使えません'
+hint = 'グラフの式の変数は x です。$1 も使う立体のグラフには \addplot3 を使ってください。'
+
+[[rule]]
+pattern = '''^The colormap [`'](.+?)' is undefined'''
+title = '配色「$1」はありません'
+hint = '綴りを確認してください（例: colormap/viridis、colormap/hot）。'
+
+[[rule]]
+pattern = '''^the arguments of \[mesh/rows=.*? assume (\d+) points, but I actually got N = (\d+) points'''
+title = '曲面の点の数が合いません（$1 個のはずが $2 個）'
+hint = 'mesh/rows と mesh/cols を確認してください。データファイルなら、x の値ごとに空行を入れると指定が要りません。'
+
+[[rule]]
+pattern = '''^Can't create \\label\{(.*?)\}: it needs to be called after \\addplot'''
+title = 'axis の中の \label は、\addplot の後ろに書いてください'
+hint = '図の番号を参照するための \label{$1} なら、\caption の後ろに書きます。'
+
+[[rule]]
+pattern = '''^Axis range for axis (\w) is approximately empty'''
+title = '$1 軸の範囲に幅がありません'
+hint = '$1 の値がすべて同じか、$1min と $1max が同じです。自動で広げて描かれます。'
+
+[[rule]]
+pattern = '''^You have an axis with empty range \(in direction (\w)\)'''
+title = '$1 軸の範囲が空なので、グラフが描かれません'
+hint = 'データが 1 つも残っていないか、$1min と $1max の指定が逆です。'
+
+[[rule]]
+pattern = '''^the current plot has no coordinates'''
+title = '点が 1 つも無いグラフがあります'
+hint = 'データが空でないか確認してください。対数の軸では、0 以下の値は描かれません。'
+
+[[rule]]
+pattern = '''^(?:Internal|INTERNAL|LOGIC|CRITICAL|Illegal internal)\b'''
+title = 'pgfplots の中で問題が起きました'
+hint = 'グラフの設定の組み合わせが原因のことがあります。先に出ているエラーから直し、オプションを 1 つずつ外して試してください。'
+
 [[rule]]
 pattern = '''^Undefined color [`'](.*?)'\.?$'''
 title = '色「$1」が定義されていません'
