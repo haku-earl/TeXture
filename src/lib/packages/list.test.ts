@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { Package } from '../ipc'
-import { arrange, checkFolderName, countTopics, inTopic, toggle, withRecent } from './list'
+import {
+  arrange,
+  checkFolderName,
+  chooseInsertion,
+  countTopics,
+  describeSkipped,
+  inTopic,
+  rename,
+  toggle,
+  withRecent,
+} from './list'
 
 function pkg(name: string, more: Partial<Package> = {}): Package {
   return {
@@ -60,5 +70,40 @@ describe('フォルダ', () => {
     expect(checkFolderName(folders, '  ')).toHaveProperty('error')
     expect(checkFolderName(folders, '製図用')).toHaveProperty('error')
     expect(checkFolderName(folders, '製図用', '製図用')).toEqual({ name: '製図用' })
+  })
+})
+
+describe('まとめて挿入', () => {
+  it('入れた順に並べ、hyperref と cleveref は最後に回す', () => {
+    const packages = ['cleveref', 'z', 'hyperref', 'a'].map((n) => pkg(n, { styles: [n] }))
+    expect(names(chooseInsertion(packages, []).items)).toEqual(['z', 'a', 'hyperref', 'cleveref'])
+  })
+
+  it('挿入できないものは理由を付けて飛ばす', () => {
+    const { items, skipped } = chooseInsertion(
+      [
+        pkg('ok', { styles: ['ok'] }),
+        pkg('used', { styles: ['used-main', 'other'] }),
+        pkg('none1', { styles: [], installed: false }),
+        pkg('none2', { styles: [], installed: false }),
+        pkg('class', { styles: [], classes: ['c'] }),
+        pkg('jlreq', { styles: ['jlreq-complements'], classes: ['jlreq'] }),
+        pkg('manual', { styles: [] }),
+      ],
+      ['used-main'],
+    )
+    expect(names(items)).toEqual(['ok'])
+    expect(describeSkipped(skipped)).toBe(
+      '読み込み済み: used／未インストール: none1、none2／文書クラス: class、jlreq／\\usepackage で読み込むものではない: manual',
+    )
+  })
+
+  it('インストールで名前が変わったら、フォルダの中も直す', () => {
+    const folders = { favorites: ['ctan'], recent: ['a'], folder: [{ name: 'f', packages: ['ctan', 'tl', 'b'] }] }
+    expect(rename(folders, new Map([['ctan', 'tl']]))).toEqual({
+      favorites: ['tl'],
+      recent: ['a'],
+      folder: [{ name: 'f', packages: ['tl', 'b'] }],
+    })
   })
 })

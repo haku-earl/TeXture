@@ -2,8 +2,9 @@
 
 pub mod ctan;
 pub mod folders;
+pub mod install;
 mod search;
-mod tlpdb;
+pub(crate) mod tlpdb;
 mod words;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -127,13 +128,17 @@ pub struct Library {
 impl Library {
     /// TeX Live のデータベースと、取得してある CTAN の一覧から作る
     pub fn load(cache: &Path) -> Result<Self, String> {
-        let database = tlpdb::locate()
-            .map(|path| {
-                std::fs::read(&path)
-                    .map(|b| String::from_utf8_lossy(&b).into_owned())
-                    .map_err(|e| format!("{} を読めません: {e}", path.display()))
-            })
-            .transpose()?;
+        let read = |path: std::path::PathBuf| {
+            std::fs::read(&path)
+                .map(|b| String::from_utf8_lossy(&b).into_owned())
+                .map_err(|e| format!("{} を読めません: {e}", path.display()))
+        };
+        let mut database = tlpdb::locate().map(read).transpose()?;
+        // 利用者のフォルダに入れたものを、後ろに続ける
+        if let (Some(all), Some(path)) = (&mut database, tlpdb::user_database()) {
+            all.push_str("\n\n");
+            all.push_str(&read(path)?);
+        }
         let installed = crate::texlive::installed();
         let files: HashSet<String> = installed
             .packages
@@ -340,6 +345,15 @@ impl Library {
             .collect()
     }
 
+    /// 入っている TeX Live のパッケージの名前
+    pub fn texlive_names(&self) -> HashSet<String> {
+        let packages = self.catalog.packages.iter();
+        packages
+            .filter(|p| p.revision > 0 && p.bundle.is_none())
+            .map(|p| p.name.clone())
+            .collect()
+    }
+
     /// 画面から渡された名前のパッケージ。一覧にあるものだけを、外部のコマンドや URL に使う
     pub fn find(&self, name: &str) -> Option<&Package> {
         self.by_name
@@ -355,10 +369,13 @@ fn collect(
     online: &ctan::Cached,
     extra: &Extra,
 ) -> Vec<Package> {
+    let mut seen = HashSet::new();
     let mut packages: Vec<Package> = database
         .map(tlpdb::parse)
         .unwrap_or_default()
         .into_iter()
+        // 同じものが利用者のフォルダにもあれば、1 つにする
+        .filter(|e| seen.insert(e.name.clone()))
         .map(|e| {
             let main = extra.main.get(&e.name).unwrap_or(&e.name);
             let mut styles = e.styles;

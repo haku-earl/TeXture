@@ -1,6 +1,6 @@
 // Tauri コマンド呼び出しの型付きラッパ。Rust 側は src-tauri/src/commands/ にある。
 
-import { invoke } from '@tauri-apps/api/core'
+import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 
 export type Eol = 'lf' | 'crlf'
@@ -427,4 +427,49 @@ export function getPackageFolders(): Promise<PackageFolders> {
 
 export function savePackageFolders(folders: PackageFolders): Promise<void> {
   return invoke('save_package_folders', { folders })
+}
+
+export interface InstallTarget {
+  /** 一覧での名前。ほかのパッケージに必要なので入れるものは null */
+  requested: string | null
+  /** TeX Live での名前 */
+  name: string
+  bytes: number
+}
+
+export interface InstallPlan {
+  targets: InstallTarget[]
+  unavailable: { name: string; reason: string }[]
+  destination: string
+  repository: string
+  /** 配布の終わった年版の保管庫を使うか */
+  archived: boolean
+}
+
+export interface InstallProgress {
+  name: string
+  /** 1 から数えた番号 */
+  index: number
+  total: number
+}
+
+export interface InstallResult {
+  installed: InstallTarget[]
+  failed: InstallTarget[]
+  cancelled: boolean
+  /** 失敗したときの tlmgr の出力 */
+  output: string
+}
+
+/** 入れられるものを調べる。何も変えない */
+export function planInstall(names: string[]): Promise<InstallPlan> {
+  return invoke('plan_install', { names })
+}
+
+export function installPackages(names: string[], onProgress: (p: InstallProgress) => void): Promise<InstallResult> {
+  return invoke('install_packages', { names, progress: new Channel<InstallProgress>(onProgress) })
+}
+
+export function cancelInstall(): Promise<void> {
+  return invoke('cancel_install')
 }

@@ -94,20 +94,36 @@ fn is_dated(name: &str) -> bool {
             || tail[0].len() == 4 && tail[0].starts_with("20") && numbers(&&tail[0]))
 }
 
-/// データベースの場所。TeX Live でなければ None
-pub fn locate() -> Option<PathBuf> {
+/// kpsewhich に登録されているフォルダ
+fn folder(variable: &str) -> Option<PathBuf> {
     let mut command = Command::new("kpsewhich");
     command
-        .arg("-var-value=SELFAUTOPARENT")
+        .arg(format!("-var-value={variable}"))
         .stdin(Stdio::null());
     detach(&mut command);
     let output = command.output().ok()?;
-    let root = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    if root.is_empty() {
-        return None;
-    }
-    let path = PathBuf::from(root).join("tlpkg").join("texlive.tlpdb");
+    let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    (!path.is_empty()).then(|| PathBuf::from(path))
+}
+
+fn database_in(root: PathBuf) -> Option<PathBuf> {
+    let path = root.join("tlpkg").join("texlive.tlpdb");
     path.is_file().then_some(path)
+}
+
+/// データベースの場所。TeX Live でなければ None
+pub fn locate() -> Option<PathBuf> {
+    database_in(folder("SELFAUTOPARENT")?)
+}
+
+/// 利用者のフォルダ（TEXMFHOME）
+pub fn user_tree() -> Option<PathBuf> {
+    folder("TEXMFHOME")
+}
+
+/// `tlmgr --usermode` で入れたもののデータベース。まだ入れたことが無ければ None
+pub fn user_database() -> Option<PathBuf> {
+    database_in(user_tree()?)
 }
 
 #[cfg(test)]

@@ -51,24 +51,28 @@ function isInsideGroup(masked: string, at: number): boolean {
 export interface PackageInsertion {
   from: number
   insert: string
+  /** 書き足す名前。すでに読み込んでいたものは除いてある */
+  names: string[]
 }
 
 /**
- * `\usepackage{name}` を書き足す場所。最後の \usepackage（無ければ \documentclass）の次の行にする。
- * すでに読み込んでいれば 'used'、\documentclass が無ければ 'noPreamble'
+ * `names` の `\usepackage{…}` を 1 行に 1 つずつ書き足す場所。最後の \usepackage（無ければ \documentclass）の次の行にする。
+ * すべてすでに読み込んでいれば 'used'、\documentclass が無ければ 'noPreamble'
  */
-export function insertUsepackage(text: string, name: string): PackageInsertion | 'used' | 'noPreamble' {
+export function insertUsepackage(text: string, names: string[]): PackageInsertion | 'used' | 'noPreamble' {
   const masked = maskSource(text)
   const begin = /\\begin\s*\{document\}/.exec(masked)
   const preamble = loads(masked).filter((l) => l.from < (begin?.index ?? masked.length))
-  if (preamble.some((l) => l.command !== 'documentclass' && l.names.includes(name))) return 'used'
+  const used = new Set(preamble.filter((l) => l.command !== 'documentclass').flatMap((l) => l.names))
+  const added = [...new Set(names)].filter((n) => !used.has(n))
+  if (added.length === 0) return 'used'
   if (!preamble.some((l) => l.command === 'documentclass')) return 'noPreamble'
   const last = preamble.findLast((l) => !isInsideGroup(masked, l.from))
   if (!last) return 'noPreamble'
-  const line = `\\usepackage{${name}}`
+  const lines = added.map((name) => `\\usepackage{${name}}`).join('\n')
   const newline = text.indexOf('\n', last.end)
   const lineEnd = newline < 0 ? text.length : newline
   // 後ろがコメントだけなら、その行の次に入れる。命令が続いていれば、その前に入れて次の行へ送る
-  if (!masked.slice(last.end, lineEnd).trim()) return { from: lineEnd, insert: `\n${line}` }
-  return { from: last.end, insert: `\n${line}\n` }
+  if (!masked.slice(last.end, lineEnd).trim()) return { from: lineEnd, insert: `\n${lines}`, names: added }
+  return { from: last.end, insert: `\n${lines}\n`, names: added }
 }

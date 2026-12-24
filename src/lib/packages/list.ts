@@ -66,3 +66,54 @@ export function checkFolderName(folders: PackageFolders, name: string, current?:
   }
   return { name: trimmed }
 }
+
+/** 後のほうで読み込む決まりのあるもの。この順で最後に回す */
+const LAST = ['hyperref', 'cleveref']
+
+export interface Skipped {
+  name: string
+  reason: string
+}
+
+/** おもな中身が文書クラスか。jlreq のように、付属の .sty があるものも含む */
+function isClass(p: Package): boolean {
+  return p.classes.length > 0 && (p.styles.length === 0 || (p.classes.includes(p.name) && !p.styles.includes(p.name)))
+}
+
+/** フォルダの中身をまとめて挿入するときの、`\\usepackage` に書く名前と、飛ばすもの。`used` は読み込み済みの名前 */
+export function chooseInsertion(packages: Package[], used: string[]): { items: Package[]; skipped: Skipped[] } {
+  const skipped: Skipped[] = []
+  const items = packages.filter((p) => {
+    const reason = !p.installed
+      ? '未インストール'
+      : isClass(p)
+        ? '文書クラス'
+        : p.styles.length === 0
+          ? '\\usepackage で読み込むものではない'
+        : used.includes(p.styles[0])
+          ? '読み込み済み'
+          : null
+    if (reason) skipped.push({ name: p.name, reason })
+    return reason === null
+  })
+  // sort は元の順を保つので、LAST に無いものはフォルダに入れた順のまま
+  items.sort((a, b) => LAST.indexOf(a.styles[0]) - LAST.indexOf(b.styles[0]))
+  return { items, skipped }
+}
+
+/** 「未インストール: a、b／読み込み済み: c」の形にまとめる */
+export function describeSkipped(skipped: Skipped[]): string {
+  const reasons = [...new Set(skipped.map((s) => s.reason))]
+  const names = (reason: string) => skipped.filter((s) => s.reason === reason).map((s) => s.name)
+  return reasons.map((reason) => `${reason}: ${names(reason).join('、')}`).join('／')
+}
+
+/** 入れたら名前が変わったもの（CTAN と TeX Live で名前が違うもの）を、お気に入りとフォルダでも直す */
+export function rename(folders: PackageFolders, names: Map<string, string>): PackageFolders {
+  const fix = (list: string[]) => [...new Set(list.map((n) => names.get(n) ?? n))]
+  return {
+    favorites: fix(folders.favorites),
+    recent: fix(folders.recent),
+    folder: folders.folder.map((f) => ({ ...f, packages: fix(f.packages) })),
+  }
+}

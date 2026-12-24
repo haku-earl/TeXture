@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { SORTS } from './list'
+  import InstallPanel from './InstallPanel.svelte'
   import PackageCard from './PackageCard.svelte'
   import PackageTree from './PackageTree.svelte'
   import type { PackagesController } from './packages.svelte'
@@ -48,6 +49,9 @@
       }
     }
   })
+
+  /** 開いているフォルダの、未インストールのもの */
+  const missing = $derived((packages.scoped ?? []).filter((p) => !p.installed).map((p) => p.name))
 
   const updated = $derived(
     packages.catalog?.ctanUpdated ? new Date(packages.catalog.ctanUpdated).toLocaleDateString('ja-JP') : null,
@@ -102,7 +106,28 @@
       <button type="button" title="フォルダの一覧に戻る" onclick={() => packages.reset()}>← 一覧</button>
       <span>{place?.title ?? (packages.alternatives ? '今の文書から探す' : '検索結果')}</span>
       {#if place?.details}<span class="details">{place.details}</span>{/if}
+      {#if packages.scope?.kind === 'folder' || packages.scope?.kind === 'favorites'}
+        <button
+          type="button"
+          class="all"
+          title="中のパッケージの \usepackage を、まとめてプリアンブルに挿入"
+          disabled={packages.scoped?.length === 0}
+          onclick={() => packages.insertAll()}>まとめて挿入</button
+        >
+        {#if packages.catalog?.texlive && missing.length > 0}
+          <button
+            type="button"
+            title="未インストールのパッケージを、まとめて TeX Live に入れる（入れる前に確認します）"
+            disabled={packages.install !== null}
+            onclick={() => packages.planInstall(missing)}>まとめてインストール（{missing.length}）</button
+          >
+        {/if}
+      {/if}
     </div>
+  {/if}
+
+  {#if packages.install}
+    <InstallPanel {packages} install={packages.install} />
   {/if}
 
   <div class="list" bind:this={list}>
@@ -235,7 +260,7 @@
     cursor: pointer;
   }
   .bar button:not(:disabled):hover,
-  .place button:hover {
+  .place button:not(:disabled):hover {
     background: var(--bg-hover);
   }
   button:disabled {
@@ -254,6 +279,9 @@
     gap: 2px 8px;
     padding: 4px 8px;
     border-top: 1px solid var(--border);
+  }
+  .place .all {
+    margin-left: auto;
   }
   .details {
     color: var(--fg-muted);

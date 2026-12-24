@@ -7,7 +7,20 @@ import { insertUsepackage, usedPackages } from '../editor/usepackage'
 import * as ipc from '../ipc'
 import { basename } from '../paths'
 import type { Workspace } from '../workspace.svelte'
-import { arrange, checkFolderName, countTopics, inTopic, type Scope, type Sort, toggle, withRecent } from './list'
+import {
+  arrange,
+  checkFolderName,
+  chooseInsertion,
+  countTopics,
+  describeSkipped,
+  inTopic,
+  rename,
+  type Scope,
+  type Skipped,
+  type Sort,
+  toggle,
+  withRecent,
+} from './list'
 
 /** 入力が止まってから検索するまでの時間 [ms] */
 const SEARCH_DELAY = 200
@@ -15,7 +28,18 @@ const SEARCH_DELAY = 200
 /** 編集が止まってから、使用中のパッケージを読み直すまでの時間 [ms] */
 const USED_DELAY = 500
 
+/** 読むのに時間のかかる知らせを出しておく時間 [ms] */
+const LONG_NOTICE = 30000
+
 const APP_TITLE = 'TeXture'
+
+/** インストールの画面の状態 */
+export type InstallState =
+  | { phase: 'checking' }
+  | { phase: 'confirm'; names: string[]; plan: ipc.InstallPlan }
+  | { phase: 'running'; progress: ipc.InstallProgress | null; cancelling: boolean }
+  | { phase: 'done'; result: ipc.InstallResult; unavailable: ipc.InstallPlan['unavailable'] }
+  | { phase: 'error'; text: string }
 
 /** 文書で使っているパッケージの代わり */
 export interface Alternatives {
@@ -40,6 +64,9 @@ export class PackagesController {
   fetching = $state(false)
   /** 一時的な知らせ（挿入した場所など） */
   notice = $state<{ text: string; failed: boolean } | null>(null)
+
+  /** インストールの画面。null なら出していない */
+  install = $state.raw<InstallState | null>(null)
 
   /** ツリーで開いている大分類 */
   readonly expanded = new SvelteSet<string>()
@@ -97,6 +124,7 @@ export class PackagesController {
   #loading: Promise<void> | null = null
   #timer: ReturnType<typeof setTimeout> | undefined
   #generation = 0
+  #cancelling = false
   #usedTimer: ReturnType<typeof setTimeout> | undefined
   #noticeTimer: ReturnType<typeof setTimeout> | undefined
   /** フォルダの保存は順番に行う */
@@ -242,39 +270,114 @@ export class PackagesController {
   }
 
   /** ルートファイルのプリアンブルに \usepackage{style} を書き足す */
-  async insert(name: string, style: string) {
+  insert(name: string, style: string) {
+    this.refreshUsed()
+    if (this.#ws.active && this.used.includes(style)) {
+      this.#notify(`${style} は、もう読み込まれています`, false)
+      return
+    }
+    return this.#write([{ name, style }], [])
+  }
+
+  /** 開いているフォルダのパッケージを、まとめて書き足す */
+  insertAll() {
+    this.refreshUsed()
+    const { items, skipped } = chooseInsertion(this.scoped ?? [], this.used)
+    if (items.length === 0) {
+      this.#notify(`挿入するものがありません（${describeSkipped(skipped)}）`, true)
+      return
+    }
+    return this.#write(
+      items.map((p) => ({ name: p.name, style: p.styles[0] })),
+      skipped,
+    )
+  }
+
+  async #write(items: { name: string; style: string }[], skipped: Skipped[]) {
     const active = this.#ws.active
     if (!active) {
       this.#notify('先に、挿入する文書を開いてください', true)
       return
     }
     try {
-      this.refreshUsed()
-      if (this.used.includes(style)) {
-        this.#notify(`${style} は、もう読み込まれています`, false)
-        return
-      }
       const root = await this.#build.findRoot(active.path, true)
       if (!root) return
       await this.#ws.openFile(root)
       const doc = this.#ws.findDoc(root)
       if (!doc) return
-      const edit = insertUsepackage(doc.current.doc.toString(), style)
+      const edit = insertUsepackage(
+        doc.current.doc.toString(),
+        items.map((i) => i.style),
+      )
       if (edit === 'used') {
-        this.#notify(`${style} は、もう読み込まれています`, false)
+        this.#notify(`${items.map((i) => i.style).join('、')} は、もう読み込まれています`, false)
         return
       }
       if (edit === 'noPreamble') {
         this.#notify(`${basename(root)} に \\documentclass が見つからないので、挿入できません`, true)
         return
       }
-      const line = doc.insert(edit.from, edit.insert, `\\usepackage{${style}}`)
-      this.#notify(`${basename(root)} の ${line} 行目に挿入しました（Ctrl+Z で戻せます）`, false)
+      const line = doc.insert(edit.from, edit.insert, `\\usepackage{${edit.names[0]}}`)
+      const count = edit.names.length
+      const place = count === 1 ? `${line} 行目に挿入しました` : `${line}〜${line + count - 1} 行目に ${count} 件を挿入しました`
+      this.#notify(
+        `${basename(root)} の ${place}（Ctrl+Z で戻せます）${skipped.length > 0 ? `\n飛ばしたもの — ${describeSkipped(skipped)}` : ''}`,
+        false,
+        skipped.length > 0 ? LONG_NOTICE : undefined,
+      )
       this.refreshUsed()
-      this.#store(withRecent(this.folders, name))
+      this.#store(items.reduceRight((folders, i) => withRecent(folders, i.name), this.folders))
     } catch (e) {
       this.#notify(String(e), true)
     }
+  }
+
+  // ---- インストール ----
+
+  /** 入れられるものを調べて、確認の画面を出す */
+  async planInstall(names: string[]) {
+    if (this.install) return
+    this.install = { phase: 'checking' }
+    try {
+      this.install = { phase: 'confirm', names, plan: await ipc.planInstall(names) }
+    } catch (e) {
+      this.install = this.#cancelling ? null : { phase: 'error', text: String(e) }
+    } finally {
+      this.#cancelling = false
+    }
+  }
+
+  /** 確認の画面で「インストール」が押された */
+  async runInstall() {
+    if (this.install?.phase !== 'confirm') return
+    const { names, plan } = this.install
+    this.install = { phase: 'running', progress: null, cancelling: false }
+    try {
+      const result = await ipc.installPackages(names, (progress) => {
+        if (this.install?.phase === 'running') this.install = { ...this.install, progress }
+      })
+      this.catalog = await ipc.packageCatalog()
+      this.#ws.completion.forgetInstalled()
+      const renamed = new Map(
+        result.installed.flatMap((t) => (t.requested && t.requested !== t.name ? [[t.requested, t.name] as const] : [])),
+      )
+      if (renamed.size > 0) this.#store(rename(this.folders, renamed))
+      if (this.searching) this.search(this.text)
+      this.install = { phase: 'done', result, unavailable: plan.unavailable }
+    } catch (e) {
+      this.install = { phase: 'error', text: String(e) }
+    }
+  }
+
+  /** 調べるのをやめる。インストール中なら、今のパッケージが終わったところで止める */
+  cancelInstall() {
+    if (this.install?.phase === 'checking') this.#cancelling = true
+    else if (this.install?.phase === 'running') this.install = { ...this.install, cancelling: true }
+    ipc.cancelInstall().catch((e) => this.#notify(String(e), true))
+  }
+
+  closeInstall() {
+    this.install = null
   }
 
   // ---- お気に入りと自分用フォルダ ----
@@ -332,9 +435,9 @@ export class PackagesController {
     return true
   }
 
-  #notify(text: string, failed: boolean) {
+  #notify(text: string, failed: boolean, duration = failed ? 10000 : 5000) {
     clearTimeout(this.#noticeTimer)
     this.notice = { text, failed }
-    this.#noticeTimer = setTimeout(() => (this.notice = null), failed ? 10000 : 5000)
+    this.#noticeTimer = setTimeout(() => (this.notice = null), duration)
   }
 }

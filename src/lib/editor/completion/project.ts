@@ -87,6 +87,11 @@ export class CompletionProject {
     return this.#installed
   }
 
+  /** パッケージを入れたので、次に使うときに調べ直す */
+  forgetInstalled() {
+    this.#installed = null
+  }
+
   async files(): Promise<string[]> {
     return this.folder ? ipc.listFiles(this.folder).catch(() => []) : []
   }

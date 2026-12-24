@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { insertUsepackage, usedPackages } from './usepackage'
 
-function insert(text: string, name = 'new'): string {
-  const edit = insertUsepackage(text, name)
+function insert(text: string, ...names: string[]): string {
+  const edit = insertUsepackage(text, names.length > 0 ? names : ['new'])
   return typeof edit === 'string' ? edit : text.slice(0, edit.from) + edit.insert + text.slice(edit.from)
 }
 
@@ -54,6 +54,13 @@ describe('insertUsepackage', () => {
     expect(insert('\\documentclass{a}\n\\AtBeginDocument{\n\\RequirePackage{b}\n}')).toBe(
       '\\documentclass{a}\n\\usepackage{new}\n\\AtBeginDocument{\n\\RequirePackage{b}\n}',
     )
+  })
+
+  it('まとめて入れる。すでにあるものと重複は除く', () => {
+    expect(insert(`\\documentclass{a}\n\\usepackage{b} % 注${END}`, 'x', 'b', 'y', 'x')).toBe(
+      `\\documentclass{a}\n\\usepackage{b} % 注\n\\usepackage{x}\n\\usepackage{y}${END}`,
+    )
+    expect(insert('\\documentclass{a}\n\\usepackage{x,y}', 'y', 'x')).toBe('used')
   })
 
   it('すでにあるとき、プリアンブルが無いとき', () => {

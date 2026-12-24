@@ -5,6 +5,7 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 
 use serde_json::value::{RawValue, to_raw_value};
+use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
 use super::blocking;
@@ -12,6 +13,7 @@ use crate::build::runner::detach;
 use crate::config;
 use crate::packages::ctan::{self, Detail};
 use crate::packages::folders::{self, Folders};
+use crate::packages::install::{InstallPlan, InstallResult, Installer, Progress};
 use crate::packages::{Library, SearchResult, Used};
 
 /// 初めて使うときに作り、CTAN の情報を取得したら作り直す
@@ -189,6 +191,69 @@ pub async fn get_package_folders(app: AppHandle) -> Result<Folders, String> {
 pub async fn save_package_folders(app: AppHandle, folders: Folders) -> Result<(), String> {
     let path = settings_dir(&app)?.join(folders::FILE_NAME);
     blocking(move || folders::save(&path, &folders)).await
+}
+
+/// 画面から渡された名前を、(一覧での名前, CTAN での名前) にする。入っているものは除く
+fn missing(library: &Library, names: &[String]) -> Result<Vec<(String, String)>, String> {
+    let mut found = Vec::new();
+    for name in names {
+        let package = known(library, name)?;
+        if !package.installed {
+            found.push((package.name.clone(), package.key.clone()));
+        }
+    }
+    Ok(found)
+}
+
+/// 入れられるものを調べる
+#[tauri::command]
+pub async fn plan_install(
+    app: AppHandle,
+    state: Shared<'_>,
+    installer: State<'_, Arc<Installer>>,
+    names: Vec<String>,
+) -> Result<InstallPlan, String> {
+    let (state, cache) = (Arc::clone(state.inner()), cache_dir(&app)?);
+    let installer = Arc::clone(installer.inner());
+    blocking(move || {
+        let library = state.library(&cache)?;
+        installer.plan(&missing(&library, &names)?, &library.texlive_names())
+    })
+    .await
+}
+
+/// 入れて、終わったら結果を返す。画面の一覧は package_catalog で読み直す
+#[tauri::command]
+pub async fn install_packages(
+    app: AppHandle,
+    state: Shared<'_>,
+    installer: State<'_, Arc<Installer>>,
+    names: Vec<String>,
+    progress: Channel<Progress>,
+) -> Result<InstallResult, String> {
+    let (state, cache) = (Arc::clone(state.inner()), cache_dir(&app)?);
+    let installer = Arc::clone(installer.inner());
+    blocking(move || {
+        let library = state.library(&cache)?;
+        let wanted = missing(&library, &names)?;
+        let result = installer.install(&wanted, &library.texlive_names(), |p| {
+            let _ = progress.send(p);
+        });
+        crate::texlive::forget();
+        state.reload(&cache)?;
+        result
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn cancel_install(installer: State<'_, Arc<Installer>>) -> Result<(), String> {
+    let installer = Arc::clone(installer.inner());
+    blocking(move || {
+        installer.cancel();
+        Ok(())
+    })
+    .await
 }
 
 #[cfg(test)]

@@ -2,12 +2,16 @@
 //! ファイル名データベース `ls-R` から取り出す。初回だけ走査し、アプリの起動中は覚えておく。
 
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
+use std::sync::Mutex;
 
 use serde::Serialize;
 
 use crate::build::runner::detach;
+use crate::packages::tlpdb;
+
+static CACHE: Mutex<Option<Installed>> = Mutex::new(None);
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
 pub struct Installed {
@@ -34,6 +38,25 @@ fn parse(ls_r: &str, packages: &mut BTreeSet<String>, classes: &mut BTreeSet<Str
     }
 }
 
+/// 利用者のフォルダ（TEXMFHOME）には ls-R が無いので、たどって探す
+fn walk(dir: &Path, packages: &mut BTreeSet<String>, classes: &mut BTreeSet<String>) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        // リンクはたどらない（輪になっていることがある）
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if kind.is_dir() {
+            walk(&entry.path(), packages, classes);
+        } else if let Some(name) = entry.file_name().to_str() {
+            if let Some(name) = name.strip_suffix(".sty") {
+                packages.insert(name.to_string());
+            } else if let Some(name) = name.strip_suffix(".cls") {
+                classes.insert(name.to_string());
+            }
+        }
+    }
+}
+
 fn scan() -> Option<Installed> {
     let mut command = Command::new("kpsewhich");
     command.args(["--all", "ls-R"]).stdin(Stdio::null());
@@ -52,6 +75,9 @@ fn scan() -> Option<Installed> {
     if packages.is_empty() {
         return None;
     }
+    if let Some(home) = tlpdb::user_tree() {
+        walk(&home.join("tex"), &mut packages, &mut classes);
+    }
     Some(Installed {
         packages: packages.into_iter().collect(),
         classes: classes.into_iter().collect(),
@@ -60,14 +86,16 @@ fn scan() -> Option<Installed> {
 
 /// 入っているパッケージとクラス。TeX Live が見つからなければ空（次に呼ばれたときに探し直す）
 pub fn installed() -> Installed {
-    static CACHE: OnceLock<Installed> = OnceLock::new();
-    if let Some(found) = CACHE.get() {
-        return found.clone();
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if cache.is_none() {
+        *cache = scan();
     }
-    match scan() {
-        Some(found) => CACHE.get_or_init(|| found).clone(),
-        None => Installed::default(),
-    }
+    cache.clone().unwrap_or_default()
+}
+
+/// パッケージを入れたので、次に使うときに調べ直す
+pub fn forget() {
+    *CACHE.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 #[cfg(test)]
@@ -81,6 +109,21 @@ mod tests {
         parse(text, &mut packages, &mut classes);
         assert_eq!(packages.into_iter().collect::<Vec<_>>(), ["bar", "foo"]);
         assert_eq!(classes.into_iter().collect::<Vec<_>>(), ["foo"]);
+    }
+
+    #[test]
+    fn 利用者のフォルダをたどる() {
+        let dir = tempfile::tempdir().unwrap();
+        let deep = dir.path().join("latex/日本語");
+        std::fs::create_dir_all(&deep).unwrap();
+        for name in ["my.sty", "my.cls", "note.txt"] {
+            std::fs::write(deep.join(name), "").unwrap();
+        }
+        let (mut packages, mut classes) = (BTreeSet::new(), BTreeSet::new());
+        walk(dir.path(), &mut packages, &mut classes);
+        walk(&dir.path().join("none"), &mut packages, &mut classes);
+        assert_eq!(packages.into_iter().collect::<Vec<_>>(), ["my"]);
+        assert_eq!(classes.into_iter().collect::<Vec<_>>(), ["my"]);
     }
 
     #[test]

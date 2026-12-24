@@ -97,6 +97,14 @@
     {:else if item.classes.length > 0}
       <span class="note">文書クラス: {item.classes.slice(0, 3).join(', ')}</span>
     {/if}
+    {#if !item.installed && packages.catalog?.texlive}
+      <button
+        type="button"
+        title="TeX Live に入れる（入れる前に確認します）"
+        disabled={packages.install !== null}
+        onclick={() => packages.planInstall([item.name])}>インストール</button
+      >
+    {/if}
     {#if item.installed}
       <button type="button" title="texdoc でマニュアルを開く" onclick={() => packages.openManual(item.name)}
         >マニュアル</button

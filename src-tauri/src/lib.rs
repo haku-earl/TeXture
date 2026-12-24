@@ -18,6 +18,7 @@ use tauri::Manager;
 
 use build::runner::BuildManager;
 use commands::packages::PackagesState;
+use packages::install::Installer;
 use tikz::TikzManager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -28,6 +29,7 @@ pub fn run() {
         .manage(Arc::new(BuildManager::default()))
         .manage(Arc::new(TikzManager::default()))
         .manage(Arc::new(PackagesState::default()))
+        .manage(Arc::new(Installer::default()))
         .invoke_handler(tauri::generate_handler![
             commands::fs::read_dir,
             commands::fs::read_text_file,
@@ -57,6 +59,9 @@ pub fn run() {
             commands::packages::open_manual,
             commands::packages::get_package_folders,
             commands::packages::save_package_folders,
+            commands::packages::plan_install,
+            commands::packages::install_packages,
+            commands::packages::cancel_install,
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {
@@ -76,6 +81,7 @@ pub fn run() {
         if let tauri::RunEvent::Exit = event {
             handle.state::<Arc<BuildManager>>().cancel();
             handle.state::<Arc<TikzManager>>().shutdown();
+            handle.state::<Arc<Installer>>().shutdown();
         }
     });
 }
