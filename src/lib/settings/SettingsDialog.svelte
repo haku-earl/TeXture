@@ -177,7 +177,7 @@
 
       <h3>TikZ プレビュー</h3>
       <label class="column">
-        <span>プレビュー用のプリアンブル（空なら文書のプリアンブルを使います）</span>
+        <span>プレビュー用のプリアンブル（ふつうは空のままで構いません）</span>
         <textarea
           rows="4"
           spellcheck="false"
@@ -186,6 +186,10 @@
           onchange={(e) => save('tikz', 'preamble', e.currentTarget.value)}
         ></textarea>
       </label>
+      <p class="note">
+        TikZ のプレビューは、カーソルのある図だけを取り出して別にコンパイルします。そのとき図の前に置く
+        <code>\usepackage</code> などです。空なら、文書のプリアンブルを自動で使います。図に関係のないパッケージのせいでプレビューが失敗するときだけ、図に必要なものを書いてください。文書のビルドには影響しません。
+      </p>
     </fieldset>
 
     {#if folder}

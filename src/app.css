@@ -99,9 +99,10 @@
   --tex-comment: #6a727c;
 }
 
-*,
-*::before,
-*::after {
+/* PDF.js の部品は content-box を前提にしている（border-box にするとページが枠の幅だけ縮み、文字がぼやける） */
+:where(:not(.pdfViewer, .pdfViewer *)),
+:where(:not(.pdfViewer, .pdfViewer *))::before,
+:where(:not(.pdfViewer, .pdfViewer *))::after {
   box-sizing: border-box;
 }
 

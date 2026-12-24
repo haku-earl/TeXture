@@ -13,6 +13,16 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerSrc
 // pdf_viewer.mjs は globalThis.pdfjsLib（pdfjs-dist を読み込むと設定される）を使うので、その後に読み込む
 const viewerLib = import('pdfjs-dist/web/pdf_viewer.mjs')
 
+/** 等倍の画面でも、この倍率で描いてから縮めて表示する（小さい文字の細い線が欠けないように） */
+const SUPERSAMPLE = 2
+/** 1 ページの画像の画素数の上限。超える拡大率では、PDF.js が見えている範囲だけを細かく描く */
+const MAX_CANVAS_PIXELS = 2 ** 24
+// PDF.js は描く細かさをここから得る（変えるための設定は無い）。高精細の画面では、画面の画素に合わせるだけで足りる
+Object.defineProperty(pdfjs.OutputScale, 'pixelRatio', {
+  configurable: true,
+  get: () => (window.devicePixelRatio < 2 ? window.devicePixelRatio * SUPERSAMPLE : window.devicePixelRatio),
+})
+
 /** PDF を解析するワーカー。読み直すたびに作り直さないよう、アプリの間ずっと使い回す */
 let worker: pdfjs.PDFWorker | null = null
 
@@ -94,6 +104,7 @@ export class PdfView {
       viewer: container.firstElementChild as HTMLDivElement,
       eventBus,
       linkService: this.#linkService,
+      maxCanvasPixels: MAX_CANVAS_PIXELS,
     })
     this.#linkService.setViewer(this.#viewer)
 
