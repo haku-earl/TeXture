@@ -18,9 +18,11 @@
     onshowlog: () => void
     /** 「設定」が押されたとき */
     onsettings: () => void
+    /** 「ショートカット」が押されたとき */
+    onshortcuts: () => void
   }
 
-  let { build, canBuild, canSync, onsync, onshowtikz, onshowlog, onsettings }: Props = $props()
+  let { build, canBuild, canSync, onsync, onshowtikz, onshowlog, onsettings, onshortcuts }: Props = $props()
 
   const status = $derived.by(() => {
     const root = build.current ? basename(build.current.root) : ''
@@ -78,7 +80,8 @@
     >SyncTeX →</button
   >
   <button type="button" title="TikZ プレビューを表示" onclick={onshowtikz}>TikZパネル</button>
-  <button type="button" class="settings" title="設定 (Ctrl+,)" onclick={onsettings}>設定</button>
+  <button type="button" class="right" title="ショートカットの一覧 (F1)" onclick={onshortcuts}>ショートカット</button>
+  <button type="button" title="設定 (Ctrl+,)" onclick={onsettings}>設定</button>
 </header>
 
 <style>
@@ -111,7 +114,7 @@
     color: var(--fg-muted);
     opacity: 0.6;
   }
-  .settings {
+  .right {
     margin-left: auto;
   }
   .status {

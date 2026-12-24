@@ -13,6 +13,7 @@ import {
   highlightActiveLine,
   highlightActiveLineGutter,
   highlightSpecialChars,
+  type KeyBinding,
   keymap,
   lineNumbers,
   rectangularSelection,
@@ -57,6 +58,17 @@ const vscodeKeymap = [
   { key: 'Mod-g', run: gotoLine, preventDefault: true },
   { key: 'Mod-h', run: openReplacePanel, preventDefault: true, scope: 'editor search-panel' },
   { key: 'Ctrl-Shift-[', mac: 'Cmd-Alt-[', run: foldEnclosing },
+]
+
+/** エディタのキー割り当て。変えたら、ショートカットの一覧（lib/shortcuts/shortcuts.ts）も直すこと */
+export const editorKeymap: readonly KeyBinding[] = [
+  ...vscodeKeymap,
+  ...closeBracketsKeymap,
+  ...defaultKeymap,
+  ...searchKeymap,
+  ...historyKeymap,
+  ...foldKeymap,
+  indentWithTab,
 ]
 
 /** 設定ファイルの [editor] のうち、エディタの状態を作るときに使うもの */
@@ -108,15 +120,7 @@ function baseExtensions(options: EditorOptions): Extension[] {
     EditorState.tabSize.of(4),
     indentUnit.of('    '),
     EditorState.phrases.of(japanesePhrases),
-    keymap.of([
-      ...vscodeKeymap,
-      ...closeBracketsKeymap,
-      ...defaultKeymap,
-      ...searchKeymap,
-      ...historyKeymap,
-      ...foldKeymap,
-      indentWithTab,
-    ]),
+    keymap.of(editorKeymap),
     latex(),
     latexFolding(),
     dollarMatching(),

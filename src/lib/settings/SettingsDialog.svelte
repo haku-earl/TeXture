@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { BuildController } from '../build/build.svelte'
   import * as ipc from '../ipc'
+  import Modal from '../layout/Modal.svelte'
   import { relativeTo } from '../paths'
   import { clampFontSize, hasFont, installedFonts, MAX_FONT_SIZE, MIN_FONT_SIZE } from './appearance'
 
@@ -51,10 +52,6 @@
     }
   }
 
-  function open(dialog: HTMLDialogElement) {
-    dialog.showModal()
-  }
-
   function chooseRoot(path: string) {
     if (!folder) return
     build.rememberRoot(folder, path || null)
@@ -69,12 +66,7 @@
   </label>
 {/snippet}
 
-<dialog {@attach open} {onclose} aria-labelledby="settings-title">
-  <header>
-    <h2 id="settings-title">設定</h2>
-    <button type="button" class="close" aria-label="閉じる" onclick={onclose}>×</button>
-  </header>
-
+<Modal title="設定" width="620px" {onclose}>
   <div class="body">
     {#if loaded.error}
       <p class="error">{loaded.error}</p>
@@ -221,47 +213,9 @@
     </p>
     <button type="button" class="plain" onclick={onopenfile}>設定ファイルを開く</button>
   </div>
-</dialog>
+</Modal>
 
 <style>
-  dialog {
-    width: min(620px, 92vw);
-    max-height: 86vh;
-    padding: 0;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--bg-pane);
-    color: var(--fg);
-  }
-  dialog[open] {
-    display: flex;
-    flex-direction: column;
-  }
-  dialog::backdrop {
-    background: rgb(0 0 0 / 35%);
-  }
-  header {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 12px 10px 20px;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg-toolbar);
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
-  }
-  .close {
-    padding: 0 8px;
-    border: none;
-    background: none;
-    color: var(--fg-muted);
-    font-size: 20px;
-    cursor: pointer;
-  }
   .body {
     padding: 4px 20px 20px;
     overflow: auto;

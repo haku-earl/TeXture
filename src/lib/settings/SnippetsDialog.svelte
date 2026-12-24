@@ -6,6 +6,7 @@
   import { ask } from '@tauri-apps/plugin-dialog'
   import { tick } from 'svelte'
   import * as ipc from '../ipc'
+  import Modal from '../layout/Modal.svelte'
   import { filterSnippets, prefixError } from './snippets'
 
   interface Props {
@@ -117,19 +118,11 @@
     if (await canDiscard()) onclose()
   }
 
-  function open(dialog: HTMLDialogElement) {
-    dialog.showModal()
-  }
-
   function handleKeydown(e: KeyboardEvent) {
     // 後ろの画面のショートカット（文書の保存など）を動かさない
     e.stopPropagation()
     if (e.isComposing) return
-    if (e.key === 'Escape') {
-      // 続けて押すとブラウザが確認なしに閉じるので、自分で閉じる
-      e.preventDefault()
-      close()
-    } else if (e.ctrlKey && e.key.toLowerCase() === 's') {
+    if (e.ctrlKey && e.key.toLowerCase() === 's') {
       e.preventDefault()
       save()
     } else if (e.key === 'F5' || (e.ctrlKey && e.key.toLowerCase() === 'r')) {
@@ -145,21 +138,7 @@
   }
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<dialog
-  {@attach open}
-  aria-labelledby="snippets-title"
-  onkeydown={handleKeydown}
-  oncancel={(e) => {
-    e.preventDefault()
-    close()
-  }}
->
-  <header>
-    <h2 id="snippets-title">スニペット</h2>
-    <button type="button" class="close" aria-label="閉じる" onclick={close}>×</button>
-  </header>
-
+<Modal title="スニペット" width="900px" height="640px" onclose={close} onkeydown={handleKeydown}>
   <div class="body">
     <div class="list">
       <input type="search" placeholder="絞り込む" aria-label="スニペットを絞り込む" bind:value={query} />
@@ -232,47 +211,9 @@
       {#if entry?.file}<p class="note path">{entry.file}</p>{/if}
     </form>
   </div>
-</dialog>
+</Modal>
 
 <style>
-  dialog {
-    width: min(900px, 94vw);
-    height: min(640px, 88vh);
-    padding: 0;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--bg-pane);
-    color: var(--fg);
-  }
-  dialog[open] {
-    display: flex;
-    flex-direction: column;
-  }
-  dialog::backdrop {
-    background: rgb(0 0 0 / 35%);
-  }
-  header {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 12px 10px 20px;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg-toolbar);
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
-  }
-  .close {
-    padding: 0 8px;
-    border: none;
-    background: none;
-    color: var(--fg-muted);
-    font-size: 20px;
-    cursor: pointer;
-  }
   .body {
     display: grid;
     flex: 1;

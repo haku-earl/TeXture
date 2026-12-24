@@ -42,6 +42,7 @@
   import { isEditable, samePath } from './lib/paths'
   import SearchPane from './lib/search/SearchPane.svelte'
   import { SearchController } from './lib/search/search.svelte'
+  import ShortcutsDialog from './lib/shortcuts/ShortcutsDialog.svelte'
   import { applyAppearance } from './lib/settings/appearance'
   import SettingsDialog from './lib/settings/SettingsDialog.svelte'
   import SnippetsDialog from './lib/settings/SnippetsDialog.svelte'
@@ -56,6 +57,7 @@
   let showSettings = $state(false)
   let snippets = $state.raw<LoadedSnippets | null>(null)
   let showSnippets = $state(false)
+  let showShortcuts = $state(false)
   /** 最後に反映した [editor]。ウィンドウに戻るたびに読み直すので、変わったときだけ反映する */
   let appliedEditor = ''
 
@@ -282,6 +284,11 @@
       e.preventDefault()
       return
     }
+    if (key === 'f1') {
+      e.preventDefault()
+      showShortcuts = !showShortcuts
+      return
+    }
     // Ctrl+Alt+B: ビルド、Ctrl+Alt+J: 順方向検索（キー配列に左右されないよう物理キーで判定する）
     if (e.ctrlKey && e.altKey && !e.shiftKey && e.code === 'KeyB') {
       e.preventDefault()
@@ -372,6 +379,7 @@
       collapsed = false
     }}
     onsettings={() => (showSettings = settings !== null)}
+    onshortcuts={() => (showShortcuts = true)}
   />
 
   <div
@@ -502,6 +510,9 @@
     onopensnippets={() => (showSnippets = snippets !== null)}
     onclose={() => (showSettings = false)}
   />
+{/if}
+{#if showShortcuts}
+  <ShortcutsDialog onclose={() => (showShortcuts = false)} />
 {/if}
 {#if showSnippets && snippets}
   <SnippetsDialog loaded={snippets} onapply={applySnippets} onclose={() => (showSnippets = false)} />
