@@ -2,6 +2,7 @@ mod build;
 mod commands;
 mod config;
 mod log_parser;
+mod packages;
 mod project;
 mod snippets;
 mod sources;
@@ -16,6 +17,7 @@ use std::sync::Arc;
 use tauri::Manager;
 
 use build::runner::BuildManager;
+use commands::packages::PackagesState;
 use tikz::TikzManager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -25,6 +27,7 @@ pub fn run() {
         .manage(project::WatchState::default())
         .manage(Arc::new(BuildManager::default()))
         .manage(Arc::new(TikzManager::default()))
+        .manage(Arc::new(PackagesState::default()))
         .invoke_handler(tauri::generate_handler![
             commands::fs::read_dir,
             commands::fs::read_text_file,
@@ -45,6 +48,15 @@ pub fn run() {
             commands::completion::list_files,
             commands::completion::installed_packages,
             commands::completion::get_snippets,
+            commands::packages::package_catalog,
+            commands::packages::search_packages,
+            commands::packages::package_alternatives,
+            commands::packages::update_from_ctan,
+            commands::packages::package_detail,
+            commands::packages::open_ctan_page,
+            commands::packages::open_manual,
+            commands::packages::get_package_folders,
+            commands::packages::save_package_folders,
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

@@ -321,3 +321,110 @@ export interface LoadedSnippets {
 export function getSnippets(): Promise<LoadedSnippets> {
   return invoke('get_snippets')
 }
+
+// ---- パッケージ検索（src-tauri/src/packages/） ----
+
+export interface Package {
+  name: string
+  /** CTAN での名前 */
+  key: string
+  caption: string
+  description: string
+  /** CTAN の分類 */
+  topics: string[]
+  /** TeX Live の更新番号。大きいほど新しい。TeX Live に無ければ 0 */
+  revision: number
+  /** \usepackage に書ける名前。先頭がおもなもの */
+  styles: string[]
+  classes: string[]
+  installed: boolean
+  /** まとめて配布されているときの、まとまりの名前 */
+  bundle: string | null
+}
+
+export interface PackageTopic {
+  key: string
+  name: string
+  /** CTAN の英語の説明 */
+  details: string
+}
+
+export interface PackageCatalog {
+  packages: Package[]
+  /** 大分類。`topics` の key が空のものは「分類なし」 */
+  categories: { name: string; topics: PackageTopic[] }[]
+  /** TeX Live のデータベースが見つかったか */
+  texlive: boolean
+  /** CTAN の一覧を取得した時刻 [ms] */
+  ctanUpdated: number | null
+}
+
+export interface PackageSearchResult {
+  /** 検索文から読み取った言葉と、探した英語 */
+  words: { text: string; terms: string[] }[]
+  /** 辞書に無かった言葉 */
+  unknown: string[]
+  /** 一致したパッケージの名前。関連の強い順 */
+  hits: string[]
+  /** 上位の結果と同じ分類のパッケージ */
+  similar: string[]
+}
+
+export interface UsedPackage {
+  name: string
+  /** それを含むパッケージ。一覧に無ければ null */
+  package: string | null
+  alternatives: string[]
+}
+
+export interface PackageDetail {
+  version: string
+  date: string
+  description: string
+  license: string
+}
+
+/** pkg_folders.toml の中身 */
+export interface PackageFolders {
+  favorites: string[]
+  recent: string[]
+  folder: { name: string; packages: string[] }[]
+}
+
+export function packageCatalog(): Promise<PackageCatalog> {
+  return invoke('package_catalog')
+}
+
+export function searchPackages(text: string): Promise<PackageSearchResult> {
+  return invoke('search_packages', { text })
+}
+
+/** `names` は \usepackage に書かれている名前 */
+export function packageAlternatives(names: string[]): Promise<UsedPackage[]> {
+  return invoke('package_alternatives', { names })
+}
+
+/** CTAN からパッケージの一覧（`topic` があれば、その分類に属するもの）を取得する */
+export function updateFromCtan(topic: string | null): Promise<PackageCatalog> {
+  return invoke('update_from_ctan', { topic })
+}
+
+export function packageDetail(name: string): Promise<PackageDetail> {
+  return invoke('package_detail', { name })
+}
+
+export function openCtanPage(name: string): Promise<void> {
+  return invoke('open_ctan_page', { name })
+}
+
+export function openManual(name: string): Promise<void> {
+  return invoke('open_manual', { name })
+}
+
+export function getPackageFolders(): Promise<PackageFolders> {
+  return invoke('get_package_folders')
+}
+
+export function savePackageFolders(folders: PackageFolders): Promise<void> {
+  return invoke('save_package_folders', { folders })
+}

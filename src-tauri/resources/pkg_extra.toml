@@ -1,0 +1,206 @@
+# TeX Live のデータベースだけでは足りない情報（SPEC.md §4.9）。
+
+# よく使われるパッケージ。同じくらい一致したときに前へ出す（ダウンロード数などの情報がデータベースに無いため）
+well_known = [
+  "accsupp", "acro", "algorithm2e", "algorithmicx", "algorithms", "amscls", "amsfonts", "amsmath", "amsthm", "animate", "appendix",
+  "array", "background", "beamer", "biblatex", "bm", "booktabs", "braket", "cancel", "caption", "changes", "chemfig", "circuitikz",
+  "cleveref", "color", "colortbl", "comment", "csquotes", "datetime2", "dcolumn", "diagbox", "draftwatermark", "endnotes", "enumitem", "eso-pic",
+  "exam", "fancyhdr", "fancyvrb", "float", "fontawesome5", "footmisc", "forest", "framed", "geometry", "glossaries", "graphics",
+  "graphicx", "hyperref", "jlreq", "jsclasses", "koma-script", "lastpage", "lettrine", "lineno", "lipsum", "listings", "longtable",
+  "makecell", "mathtools", "mdframed", "memoir", "mhchem", "microtype", "minitoc", "minted", "moderncv", "multicol", "multirow",
+  "musixtex", "natbib", "nicematrix", "nomencl", "ntheorem", "overpic", "parskip", "pdflscape", "pdfpages", "pgf", "pgfgantt",
+  "pgfplots", "physics", "placeins", "pxrubrica", "qrcode", "rotating", "setspace", "siunitx", "soul", "standalone", "subcaption",
+  "subfig", "subfiles", "tabularray", "tabularx", "tcolorbox", "thmtools", "tikz-cd", "tikz-3dplot", "titlesec", "tocloft", "todonotes",
+  "ulem", "url", "wrapfig", "xcolor", "xltabular", "xurl", "zref", "tikz-feynman", "quantikz", "bussproofs", "tikz-timing", "csvsimple",
+  "arydshln", "threeparttable", "threeparttablex", "paralist", "dirtree", "chessboard", "chessfss", "tipa", "a0poster", "tikzposter", "beamerposter",
+]
+
+# \usepackage に書く名前が、パッケージの名前と違うもの
+[main]
+pgf = "tikz"
+graphics = "graphicx"
+algorithms = "algorithmic"
+algorithmicx = "algpseudocode"
+amscls = "amsthm"
+preprint = "authblk"
+koma-script = "typearea"
+fontawesome5 = "fontawesome5"
+jsclasses = "okumacro"
+
+# まとめて配布されていて、TeX Live のデータベースには単独で載っていないパッケージ。topics は CTAN の分類。
+# CTAN に単独のページが無いものは、key にまとまりの CTAN での名前を書く
+[[package]]
+name = "longtable"
+bundle = "tools"
+caption = "Allow tables to flow over page boundaries (long, multi-page tables)"
+topics = ["table", "table-long"]
+
+[[package]]
+name = "array"
+bundle = "tools"
+caption = "Extending the array and tabular environments: column formats"
+topics = ["table"]
+
+[[package]]
+name = "tabularx"
+bundle = "tools"
+caption = "Tabulars with adjustable-width columns"
+topics = ["table"]
+
+[[package]]
+name = "dcolumn"
+bundle = "tools"
+caption = "Align on the decimal point of numbers in tabular columns"
+topics = ["table"]
+
+[[package]]
+name = "hhline"
+bundle = "tools"
+caption = "Better horizontal lines and double rules in tabulars and arrays"
+topics = ["table"]
+
+[[package]]
+name = "delarray"
+bundle = "tools"
+caption = "Add large delimiters around arrays, for matrices"
+topics = ["matrix", "table"]
+
+[[package]]
+name = "multicol"
+bundle = "tools"
+caption = "Intermix single and multiple columns"
+topics = ["multicol", "layout"]
+
+[[package]]
+name = "bm"
+bundle = "tools"
+caption = "Access bold symbols in maths mode"
+topics = ["maths", "font-maths"]
+
+[[package]]
+name = "calc"
+bundle = "tools"
+caption = "Simple arithmetic in LaTeX commands: lengths and counters"
+topics = ["calculation", "arithmetic"]
+
+[[package]]
+name = "enumerate"
+bundle = "tools"
+caption = "Enumerate lists with redefinable labels"
+topics = ["list-enum"]
+
+[[package]]
+name = "indentfirst"
+bundle = "tools"
+caption = "Indent first paragraph after section header"
+topics = ["text-layout"]
+
+[[package]]
+name = "layout"
+bundle = "tools"
+caption = "View the page layout of a document"
+topics = ["layout"]
+
+[[package]]
+name = "showkeys"
+bundle = "tools"
+caption = "Show label, ref, cite and bib keys while drafting"
+topics = ["label-ref"]
+
+[[package]]
+name = "theorem"
+bundle = "tools"
+caption = "Extensions of theorem environments"
+topics = ["maths-theorem"]
+
+[[package]]
+name = "varioref"
+bundle = "tools"
+caption = "Intelligent page references (cross-references with page numbers)"
+topics = ["label-ref"]
+
+[[package]]
+name = "verbatim"
+bundle = "tools"
+caption = "Reimplementation of and extensions to LaTeX verbatim, with a comment environment"
+topics = ["verbatim"]
+
+[[package]]
+name = "xr"
+bundle = "tools"
+caption = "References to other LaTeX documents (cross-references between files)"
+topics = ["label-ref"]
+
+[[package]]
+name = "xspace"
+bundle = "tools"
+caption = "Define commands that appear not to eat spaces"
+topics = ["macro-supp"]
+
+[[package]]
+name = "afterpage"
+bundle = "tools"
+caption = "Execute command after the next page break"
+topics = ["page-control"]
+
+[[package]]
+name = "graphicx"
+bundle = "graphics"
+caption = "Enhanced support for including graphics: insert images, scale and rotate"
+topics = ["graphics", "graphics-incl"]
+
+[[package]]
+name = "color"
+bundle = "graphics"
+caption = "Colour control for LaTeX documents"
+topics = ["colour"]
+
+[[package]]
+name = "rotating"
+bundle = "graphics"
+caption = "Rotation tools, including rotated full-page floats (sideways figures and tables)"
+topics = ["rotation", "float"]
+
+[[package]]
+name = "lscape"
+bundle = "graphics"
+caption = "Place selected parts of a document in landscape"
+topics = ["rotation", "layout"]
+
+[[package]]
+name = "amsthm"
+bundle = "amscls"
+caption = "Typesetting theorems (AMS style), with a proof environment"
+topics = ["maths-theorem"]
+
+[[package]]
+name = "tikz"
+key = "pgf"
+bundle = "pgf"
+caption = "Create graphics, drawings and diagrams programmatically in TeX (user interface of PGF)"
+topics = ["graphics", "graphics-in-tex", "pgf-tikz"]
+
+[[package]]
+name = "authblk"
+bundle = "preprint"
+caption = "Support for footnote style author and affiliation in the title"
+topics = ["titlepage"]
+
+[[package]]
+name = "slashed"
+bundle = "carlisle"
+caption = "Put a slash through characters in maths (Feynman slashed notation)"
+topics = ["maths", "physics"]
+
+[[package]]
+name = "upgreek"
+bundle = "was"
+caption = "Upright Greek letters in maths"
+topics = ["maths", "font-maths"]
+
+[[package]]
+name = "okumacro"
+key = "jsclasses"
+bundle = "jsclasses"
+caption = "Japanese typesetting macros by Okumura: ruby (furigana), emphasis dots, circled numbers, screen frame"
+topics = ["japanese"]

@@ -1,0 +1,340 @@
+// パッケージ検索パネルの状態（SPEC.md §4.9）。
+
+import { ask, message } from '@tauri-apps/plugin-dialog'
+import { SvelteMap, SvelteSet } from 'svelte/reactivity'
+import type { BuildController } from '../build/build.svelte'
+import { insertUsepackage, usedPackages } from '../editor/usepackage'
+import * as ipc from '../ipc'
+import { basename } from '../paths'
+import type { Workspace } from '../workspace.svelte'
+import { arrange, checkFolderName, countTopics, inTopic, type Scope, type Sort, toggle, withRecent } from './list'
+
+/** 入力が止まってから検索するまでの時間 [ms] */
+const SEARCH_DELAY = 200
+
+/** 編集が止まってから、使用中のパッケージを読み直すまでの時間 [ms] */
+const USED_DELAY = 500
+
+const APP_TITLE = 'TeXture'
+
+/** 文書で使っているパッケージの代わり */
+export interface Alternatives {
+  used: ipc.UsedPackage[]
+}
+
+export class PackagesController {
+  catalog = $state.raw<ipc.PackageCatalog | null>(null)
+  error = $state<string | null>(null)
+  folders = $state.raw<ipc.PackageFolders>({ favorites: [], recent: [], folder: [] })
+  /** フォルダのファイルが読めなかった理由。直すまで保存しない（利用者の書いたものを消さないため） */
+  foldersError = $state<string | null>(null)
+
+  text = $state('')
+  scope = $state.raw<Scope | null>(null)
+  sort = $state<Sort>('relevance')
+  installedOnly = $state(false)
+  result = $state.raw<ipc.PackageSearchResult | null>(null)
+  /** 「今の文書から探す」の結果。null なら表示していない */
+  alternatives = $state.raw<Alternatives | null>(null)
+  /** CTAN と通信している */
+  fetching = $state(false)
+  /** 一時的な知らせ（挿入した場所など） */
+  notice = $state<{ text: string; failed: boolean } | null>(null)
+
+  /** ツリーで開いている大分類 */
+  readonly expanded = new SvelteSet<string>()
+  /** CTAN で調べた詳細 */
+  readonly details = new SvelteMap<string, ipc.PackageDetail>()
+
+  readonly byName = $derived(new Map((this.catalog?.packages ?? []).map((p) => [p.name, p])))
+  readonly counts = $derived(countTopics(this.catalog?.packages ?? []))
+  /** この文書で使っているパッケージの名前（\usepackage に書かれているもの） */
+  used = $state.raw<string[]>([])
+  /** \usepackage に書く名前から、パッケージを引く */
+  readonly #byStyle = $derived.by(() => {
+    const map = new Map<string, ipc.Package>()
+    for (const p of this.catalog?.packages ?? []) for (const s of p.styles) if (!map.has(s)) map.set(s, p)
+    return map
+  })
+
+  /** 開いているフォルダの中身 */
+  readonly scoped = $derived.by((): ipc.Package[] | null => {
+    const scope = this.scope
+    if (!scope) return null
+    switch (scope.kind) {
+      case 'topic':
+        return inTopic(this.catalog?.packages ?? [], scope.key)
+      case 'favorites':
+        return this.#resolve(this.folders.favorites)
+      case 'recent':
+        return this.#resolve(this.folders.recent)
+      case 'used':
+        return this.#resolve(this.used)
+      case 'folder':
+        return this.#resolve(this.folders.folder.find((f) => f.name === scope.name)?.packages ?? [])
+    }
+  })
+
+  /** 一覧に出すパッケージ。検索もフォルダも無ければ null（ツリーを出す） */
+  readonly shown = $derived.by((): ipc.Package[] | null => {
+    if (this.searching) {
+      if (!this.result) return []
+      const within = this.scoped && new Set(this.scoped.map((p) => p.name))
+      const hits = this.#resolve(this.result.hits).filter((p) => !within || within.has(p.name))
+      return arrange(hits, this.sort, this.installedOnly)
+    }
+    return this.scoped && arrange(this.scoped, this.sort, this.installedOnly)
+  })
+
+  readonly similar = $derived(this.result ? arrange(this.#resolve(this.result.similar), 'relevance', this.installedOnly) : [])
+
+  get searching(): boolean {
+    return this.text.trim() !== ''
+  }
+
+  #ws: Workspace
+  #build: BuildController
+  #loading: Promise<void> | null = null
+  #timer: ReturnType<typeof setTimeout> | undefined
+  #generation = 0
+  #usedTimer: ReturnType<typeof setTimeout> | undefined
+  #noticeTimer: ReturnType<typeof setTimeout> | undefined
+  /** フォルダの保存は順番に行う */
+  #saving: Promise<void> = Promise.resolve()
+
+  constructor(ws: Workspace, build: BuildController) {
+    this.#ws = ws
+    this.#build = build
+  }
+
+  #resolve(names: string[]): ipc.Package[] {
+    const found = names.map((n) => this.byName.get(n) ?? this.#byStyle.get(n)).filter((p) => p !== undefined)
+    return [...new Set(found)]
+  }
+
+  /** パネルを開いたときに呼ぶ。一覧は初回だけ作る */
+  open() {
+    this.refreshUsed()
+    void this.#loadFolders()
+    if (this.catalog?.texlive) return
+    this.#loading ??= ipc
+      .packageCatalog()
+      .then(
+        (catalog) => {
+          this.catalog = catalog
+          this.error = null
+        },
+        (e) => {
+          this.error = String(e)
+        },
+      )
+      .finally(() => (this.#loading = null))
+  }
+
+  async #loadFolders() {
+    try {
+      this.folders = await ipc.getPackageFolders()
+      this.foldersError = null
+    } catch (e) {
+      this.foldersError = String(e)
+    }
+  }
+
+  /** 文書の \usepackage を読み直す */
+  refreshUsed() {
+    const active = this.#ws.active
+    if (active) this.#ws.completion.sync(active.path, active.current.doc.toString())
+    const sources = this.#ws.completion.sources.filter((f) => /\.tex$/i.test(f.path))
+    this.used = [...new Set(sources.flatMap((f) => usedPackages(f.text)))]
+  }
+
+  /** 文書が編集された。「使用中」の表示を直す（パネルを一度も開いていなければ何もしない） */
+  handleEdit() {
+    if (!this.catalog) return
+    clearTimeout(this.#usedTimer)
+    this.#usedTimer = setTimeout(() => this.refreshUsed(), USED_DELAY)
+  }
+
+  /** 検索欄の内容が変わった */
+  search(text: string) {
+    this.text = text
+    this.alternatives = null
+    clearTimeout(this.#timer)
+    const generation = ++this.#generation
+    if (!this.searching) {
+      this.result = null
+      return
+    }
+    this.#timer = setTimeout(async () => {
+      try {
+        const result = await ipc.searchPackages(text)
+        if (generation === this.#generation) this.result = result
+      } catch (e) {
+        if (generation === this.#generation) this.#notify(String(e), true)
+      }
+    }, SEARCH_DELAY)
+  }
+
+  openScope(scope: Scope | null) {
+    if (scope?.kind === 'used') this.refreshUsed()
+    this.scope = scope
+    this.alternatives = null
+    if (scope === null) this.search('')
+  }
+
+  /** 検索をやめて、ツリーに戻る */
+  reset() {
+    this.openScope(null)
+  }
+
+  async findAlternatives() {
+    this.refreshUsed()
+    this.search('')
+    this.scope = null
+    try {
+      this.alternatives = { used: await ipc.packageAlternatives(this.used) }
+    } catch (e) {
+      this.#notify(String(e), true)
+    }
+  }
+
+  /** CTAN から一覧（`topic` があればその分類）を取得する */
+  async update(topic: string | null) {
+    if (this.fetching) return
+    this.fetching = true
+    try {
+      const before = this.catalog?.packages.length ?? 0
+      const countBefore = topic === null ? 0 : (this.counts.get(topic) ?? 0)
+      this.catalog = await ipc.updateFromCtan(topic)
+      const added =
+        topic === null ? this.catalog.packages.length - before : (this.counts.get(topic) ?? 0) - countBefore
+      this.#notify(added > 0 ? `CTAN から ${added} 件が加わりました` : '新しいパッケージはありませんでした', false)
+      if (this.searching) this.search(this.text)
+    } catch (e) {
+      this.#notify(String(e), true)
+    } finally {
+      this.fetching = false
+    }
+  }
+
+  async loadDetail(name: string) {
+    if (this.fetching) return
+    this.fetching = true
+    try {
+      this.details.set(name, await ipc.packageDetail(name))
+    } catch (e) {
+      this.#notify(String(e), true)
+    } finally {
+      this.fetching = false
+    }
+  }
+
+  openManual(name: string) {
+    this.#notify(`${name} のマニュアルを探しています…`, false)
+    ipc.openManual(name).then(
+      () => (this.notice = null),
+      (e) => this.#notify(String(e), true),
+    )
+  }
+
+  openCtanPage(name: string) {
+    ipc.openCtanPage(name).catch((e) => this.#notify(String(e), true))
+  }
+
+  /** ルートファイルのプリアンブルに \usepackage{style} を書き足す */
+  async insert(name: string, style: string) {
+    const active = this.#ws.active
+    if (!active) {
+      this.#notify('先に、挿入する文書を開いてください', true)
+      return
+    }
+    try {
+      this.refreshUsed()
+      if (this.used.includes(style)) {
+        this.#notify(`${style} は、もう読み込まれています`, false)
+        return
+      }
+      const root = await this.#build.findRoot(active.path, true)
+      if (!root) return
+      await this.#ws.openFile(root)
+      const doc = this.#ws.findDoc(root)
+      if (!doc) return
+      const edit = insertUsepackage(doc.current.doc.toString(), style)
+      if (edit === 'used') {
+        this.#notify(`${style} は、もう読み込まれています`, false)
+        return
+      }
+      if (edit === 'noPreamble') {
+        this.#notify(`${basename(root)} に \\documentclass が見つからないので、挿入できません`, true)
+        return
+      }
+      const line = doc.insert(edit.from, edit.insert, `\\usepackage{${style}}`)
+      this.#notify(`${basename(root)} の ${line} 行目に挿入しました（Ctrl+Z で戻せます）`, false)
+      this.refreshUsed()
+      this.#store(withRecent(this.folders, name))
+    } catch (e) {
+      this.#notify(String(e), true)
+    }
+  }
+
+  // ---- お気に入りと自分用フォルダ ----
+
+  toggleFavorite(name: string) {
+    this.#store({ ...this.folders, favorites: toggle(this.folders.favorites, name) })
+  }
+
+  toggleInFolder(folder: string, name: string) {
+    this.#store({
+      ...this.folders,
+      folder: this.folders.folder.map((f) => (f.name === folder ? { ...f, packages: toggle(f.packages, name) } : f)),
+    })
+  }
+
+  /** 新しいフォルダを作る（`current` があれば名前を変える）。できなければ理由を出して false */
+  saveFolder(name: string, current?: string): boolean {
+    const checked = checkFolderName(this.folders, name, current)
+    if ('error' in checked) {
+      this.#notify(checked.error, true)
+      return false
+    }
+    const folder =
+      current === undefined
+        ? [...this.folders.folder, { name: checked.name, packages: [] }]
+        : this.folders.folder.map((f) => (f.name === current ? { ...f, name: checked.name } : f))
+    return this.#store({ ...this.folders, folder })
+  }
+
+  async deleteFolder(name: string) {
+    const target = this.folders.folder.find((f) => f.name === name)
+    if (!target) return
+    if (target.packages.length > 0) {
+      const ok = await ask(`フォルダ「${name}」（${target.packages.length} 件）を削除しますか？`, {
+        title: APP_TITLE,
+        kind: 'warning',
+      })
+      if (!ok) return
+    }
+    this.#store({ ...this.folders, folder: this.folders.folder.filter((f) => f.name !== name) })
+  }
+
+  #store(folders: ipc.PackageFolders): boolean {
+    if (this.foldersError) {
+      void message(`${this.foldersError}\n\nファイルを直すまで、お気に入りとフォルダは変更できません。`, {
+        title: APP_TITLE,
+        kind: 'warning',
+      })
+      return false
+    }
+    this.folders = folders
+    this.#saving = this.#saving
+      .then(() => ipc.savePackageFolders(folders))
+      .catch((e) => this.#notify(String(e), true))
+    return true
+  }
+
+  #notify(text: string, failed: boolean) {
+    clearTimeout(this.#noticeTimer)
+    this.notice = { text, failed }
+    this.#noticeTimer = setTimeout(() => (this.notice = null), failed ? 10000 : 5000)
+  }
+}

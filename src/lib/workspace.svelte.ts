@@ -163,6 +163,15 @@ export class Doc {
     this.reveal(line.number, position - line.from)
   }
 
+  /** `at` に `text` を書き足し、その中の `target` の行を見せる。戻り値はその行（1 から） */
+  insert(at: number, text: string, target: string): number {
+    this.#apply({ changes: { from: at, insert: text }, userEvent: 'input.package' })
+    const from = at + text.indexOf(target)
+    const line = this.current.doc.lineAt(from)
+    this.reveal(line.number, from - line.from + target.length)
+    return line.number
+  }
+
   #apply(spec: TransactionSpec) {
     if (this.view) this.view.dispatch(spec)
     else this.state = this.state.update(spec).state

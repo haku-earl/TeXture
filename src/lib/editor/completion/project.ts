@@ -43,6 +43,11 @@ export class CompletionProject {
     for (const listener of this.#listeners) listener()
   }
 
+  /** 最後に読んだ全ファイルの中身 */
+  get sources(): readonly SourceFile[] {
+    return this.#files
+  }
+
   /** 文書全体を読み直したときに呼ぶ。戻り値を呼ぶとやめる */
   onRefresh(listener: () => void): () => void {
     this.#listeners.add(listener)

@@ -478,6 +478,11 @@ mod tests {
         assert_eq!(f.problems.len(), 1);
         assert_eq!(f.problems[0].title, "ビルドに失敗しました");
         assert!(f.problems[0].raw.contains("one"));
+        // 終わったことを知らせた後に片付けるので、少しだけ待つ
+        let limit = Instant::now() + Duration::from_secs(5);
+        while manager.is_running() && Instant::now() < limit {
+            thread::sleep(Duration::from_millis(5));
+        }
         assert!(!manager.is_running());
     }
 

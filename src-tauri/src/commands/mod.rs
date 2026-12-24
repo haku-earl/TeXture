@@ -1,6 +1,7 @@
 pub mod build;
 pub mod completion;
 pub mod fs;
+pub mod packages;
 pub mod synctex;
 pub mod tikz;
 

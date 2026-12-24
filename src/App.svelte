@@ -16,6 +16,8 @@
   import { getSnippets, onFsChange, type LoadedConfig, type Problem } from './lib/ipc'
   import PaneTabs from './lib/layout/PaneTabs.svelte'
   import { prepareRenderer } from './lib/math/renderer'
+  import { PackagesController } from './lib/packages/packages.svelte'
+  import PackagesPane from './lib/packages/PackagesPane.svelte'
   import { PdfController } from './lib/pdf/pdf.svelte'
   import PdfPane from './lib/pdf/PdfPane.svelte'
   import { TikzController } from './lib/tikz/tikz.svelte'
@@ -96,9 +98,14 @@
   const pdf = new PdfController(ws, build, { onShow: () => (rightTab = 'pdf') })
   ws.onCursorLine = (doc) => pdf.handleCursorLine(doc)
 
+  const packages = new PackagesController(ws, build)
+  // 文書を読み直したら、「使用中」の表示も直す
+  ws.completion.onRefresh(() => packages.refreshUsed())
+
   const tikz = new TikzController(ws, build)
   ws.onUpdate = (doc, edited) => {
     if (doc === ws.active) tikz.refresh(edited)
+    if (edited) packages.handleEdit()
   }
 
   // フォルダを開き直したら PDF を消す
@@ -333,6 +340,7 @@
         tabs={[
           { id: 'pdf', label: 'PDF' },
           { id: 'tikz', label: 'TikZ' },
+          { id: 'packages', label: 'パッケージ' },
         ]}
         bind:active={rightTab}
       >
@@ -343,6 +351,8 @@
           </div>
           {#if tab === 'tikz'}
             <TikzPane {tikz} onopen={openTikzProblem} />
+          {:else if tab === 'packages'}
+            <PackagesPane {packages} />
           {/if}
         {/snippet}
       </PaneTabs>
