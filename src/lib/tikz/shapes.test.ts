@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Point } from './geometry'
-import { type CircleMode, drawCommand, outlineOf, type RectangleMode, type ShapeKind, shapePath } from './shapes'
+import { type CircleMode, drawCommand, outlineOf, polylineClick, polylinePath, type RectangleMode, type ShapeKind, shapePath } from './shapes'
 
 function draw(kind: ShapeKind, mode: string, start: Point, end: Point, steps: Point = [0.5, 0.5], unit = 1) {
   const modes = { rectangle: mode as RectangleMode, circle: mode as CircleMode }
@@ -35,6 +35,19 @@ describe('ドラッグで描く図形', () => {
     expect(draw('rectangle', 'corners', [1, 1], [1, 2])).toBeNull()
     expect(draw('circle', 'inscribed', [1, 1], [2, 1])).toBeNull()
     expect(draw('circle', 'center', [1, 1], [2, 1])).not.toBeNull()
+  })
+
+  it('折れ線と多角形', () => {
+    const points: Point[] = [[0, 0], [2, 0], [2, 1.5]]
+    expect(polylinePath(points, false, [0.5, 0.5])).toBe('(0,0) -- (2,0) -- (2,1.5)')
+    expect(polylinePath(points, true, [0.5, 0.5])).toBe('(0,0) -- (2,0) -- (2,1.5) -- cycle')
+    expect(polylineClick([], [0, 0])).toBe('add')
+    expect(polylineClick([[0, 0]], [0, 0])).toBe('ignore')
+    expect(polylineClick(points.slice(0, 2), [0, 0])).toBe('ignore')
+    expect(polylineClick(points, [0, 0])).toBe('close')
+    expect(polylineClick(points, [2, 1.5])).toBe('finish')
+    // 途中の頂点は、もう一度通ってよい
+    expect(polylineClick(points, [2, 0])).toBe('add')
   })
 
   it('線のオプション', () => {

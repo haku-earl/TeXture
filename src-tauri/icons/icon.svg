@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- TeXture のアイコン。T と、TeX のロゴのように下げた X。変えたら `npx tauri icon src-tauri/icons/icon.svg` で作り直す -->
-  <rect x="16" y="16" width="480" height="480" rx="96" fill="#2457d6"/>
-  <path d="M88 112H312V172H234V348H166V172H88Z" fill="#fff"/>
-  <path d="M256 220H328L356 270L384 220H452L392 314L456 412H384L354 358L322 412H252L316 314Z" fill="#ffd166" stroke="#2457d6" stroke-width="16" stroke-linejoin="round" paint-order="stroke"/>
+<!-- TeXture のアイコン。活字の T と、TeX のロゴのように下げた X。作り直し方は docs/progress.md を参照 -->
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3f7bf5"/><stop offset="1" stop-color="#1a3fae"/></linearGradient></defs>
+<rect x="16" y="16" width="480" height="480" rx="108" fill="url(#g)"/>
+<mask id="m"><rect width="512" height="512" fill="#fff"/><g transform="translate(236 204) scale(0.9)" stroke="#000" stroke-width="30" stroke-linejoin="round"><path fill="#000" d="M0 0H112V20C94 21 90 27 98 40L128 88L160 42C170 28 166 21 146 20V0H232V20C210 22 198 30 184 48L141 109L200 202C211 219 220 226 240 228V248H124V228C144 227 148 220 140 207L105 151L66 206C56 220 60 227 80 228V248H-8V228C16 226 28 218 42 198L92 130L42 50C30 30 20 22 0 20Z"/></g></mask>
+<g mask="url(#m)" ><path transform="translate(72 92) scale(0.98)" fill="#fff" d="M0 0H260V82H238C232 48 218 30 184 30H162V250C162 270 170 276 196 278V300H64V278C90 276 98 270 98 250V30H76C42 30 28 48 22 82H0Z"/></g>
+<g transform="translate(236 204) scale(0.9)" ><path fill="#ffd166" d="M0 0H112V20C94 21 90 27 98 40L128 88L160 42C170 28 166 21 146 20V0H232V20C210 22 198 30 184 48L141 109L200 202C211 219 220 226 240 228V248H124V228C144 227 148 220 140 207L105 151L66 206C56 220 60 227 80 228V248H-8V228C16 226 28 218 42 198L92 130L42 50C30 30 20 22 0 20Z"/></g>
 </svg>

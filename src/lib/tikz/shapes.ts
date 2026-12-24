@@ -3,13 +3,15 @@
 import { formatCoordinate, type Point, trimNumber } from './geometry'
 
 export type ShapeKind = 'line' | 'rectangle' | 'circle'
+/** パネルで選ぶ道具。折れ線だけは、ドラッグではなくクリックで頂点を置く */
+export type Tool = ShapeKind | 'polyline'
 /** 対角の 2 点 / 始点が中心 */
 export type RectangleMode = 'corners' | 'center'
 /** 始点が中心 / 2 点が直径 / 2 点を対角とする長方形に内接 */
 export type CircleMode = 'center' | 'diameter' | 'inscribed'
 
 export interface ShapeSettings {
-  shape: ShapeKind
+  shape: Tool
   rectangle: RectangleMode
   circle: CircleMode
 }
@@ -52,6 +54,22 @@ export function shapePath(outline: Outline, steps: Point, unit: number): string 
   const digits = Math.min(Math.max(2, Math.ceil(3 + Math.log10(unit) - 1e-6)), 9)
   const radius = (n: number) => trimNumber(n, digits)
   return Math.abs(rx - ry) < 1e-9 ? `${at} circle (${radius(rx)})` : `${at} ellipse (${radius(rx)} and ${radius(ry)})`
+}
+
+const same = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-9
+
+/** 折れ線を描いている途中に `point` をクリックしたときの動作 */
+export function polylineClick(points: Point[], point: Point): 'add' | 'close' | 'finish' | 'ignore' {
+  const last = points.at(-1)
+  if (!last) return 'add'
+  if (same(last, point)) return points.length >= 2 ? 'finish' : 'ignore'
+  if (same(points[0], point)) return points.length >= 3 ? 'close' : 'ignore'
+  return 'add'
+}
+
+/** 折れ線の、\draw より後ろの部分。`closed` なら cycle で閉じる */
+export function polylinePath(points: Point[], closed: boolean, steps: Point): string {
+  return [...points.map((p) => formatCoordinate(p, steps)), ...(closed ? ['cycle'] : [])].join(' -- ')
 }
 
 export function drawCommand(path: string, options: string): string {

@@ -35,7 +35,7 @@ import {
   withArea,
 } from './geometry'
 import { fitScale, formatRatio, formatScale, type Measured, readScale, type ScaleOption } from './scale'
-import { drawCommand, type Outline, outlineOf, type ShapeKind, shapePath, type ShapeSettings } from './shapes'
+import { drawCommand, type Outline, outlineOf, polylinePath, type ShapeKind, shapePath, type ShapeSettings } from './shapes'
 import { bodyDefinitions, buildPreamble, instrument } from './source'
 
 /** 編集が止まってからコンパイルするまでの時間 [ms] */
@@ -565,6 +565,12 @@ export class TikzController {
     const outline = outlineOf(kind, this.settings, start, to.user)
     const { a, b } = this.place.view
     return outline && { outline, path: shapePath(outline, to.steps, Math.hypot(a, b) / tex.a / PT_PER_CM) }
+  }
+
+  /** クリックで置いた頂点（TikZ の座標）を結んで描く */
+  drawPolyline(points: Point[], closed: boolean) {
+    const steps = this.steps(this.settings.snap)
+    if (steps) this.draw(polylinePath(points, closed, steps))
   }
 
   /** カーソルのある命令の次の行に、図形の命令を足す */

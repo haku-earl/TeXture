@@ -6,7 +6,7 @@
   import type { Problem } from '../ipc'
   import { apply, type Box, gridLines, type Point } from './geometry'
   import { formatScale, stepScale } from './scale'
-  import type { ShapeKind } from './shapes'
+  import { polylineClick, type ShapeKind, type Tool } from './shapes'
   import { STEPS, type TikzController } from './tikz.svelte'
 
   let { tikz, onopen }: { tikz: TikzController; onopen: (problem: Problem) => void } = $props()
@@ -35,8 +35,11 @@
   /** ボタンを押している間の操作。`start` は TikZ の座標 */
   type Drag =
     | { kind: 'pan'; last: Point }
+    | { kind: 'vertex' }
     | { kind: 'shape'; shape: ShapeKind; pressed: Point; start: Point | null; active: boolean }
   let drag = $state.raw<Drag | null>(null)
+  /** 折れ線の、置いた頂点（TikZ の座標） */
+  let points = $state.raw<Point[]>([])
 
   const drawing = $derived(tikz.drawing)
   const owner = $derived(drawing?.owner)
@@ -45,6 +48,15 @@
     void owner
     moved = null
     drag = null
+    points = []
+  })
+  // カーソルが別の座標系（scope の中など）に移ったら、置いた頂点の位置が変わってしまうので取り消す
+  const frameKey = $derived(tikz.place && JSON.stringify(tikz.place.frame))
+  let startedIn: string | null = null
+  $effect(() => {
+    if (points.length === 0) startedIn = null
+    else if (startedIn === null) startedIn = frameKey
+    else if (frameKey !== null && frameKey !== startedIn) points = []
   })
 
   const camera = $derived.by((): Camera => {
@@ -81,6 +93,27 @@
     drag?.kind === 'shape' && drag.active && drag.start && hover ? tikz.shape(drag.shape, drag.start, hover) : null,
   )
   const outline = $derived(shape?.outline)
+  /** 描いている途中の折れ線（最後の頂点からマウスまでを含む） */
+  const polyline = $derived(points.length > 0 ? [...points, ...(picked && !drag ? [picked.user] : [])] : null)
+  const nextClick = $derived(picked && points.length > 0 ? polylineClick(points, picked.user) : null)
+
+  /** 折れ線の始点の、SVG での位置 */
+  const startAt = $derived(points.length > 0 && tikz.place ? apply(tikz.place.view, points[0]) : null)
+
+  function finishPolyline(closed: boolean) {
+    const drawn = points
+    points = []
+    if (drawn.length >= (closed ? 3 : 2)) tikz.drawPolyline(drawn, closed)
+  }
+
+  function addVertex(at: Point) {
+    const user = tikz.nearest(at)?.user
+    if (!user) return
+    const action = polylineClick(points, user)
+    if (action === 'add') points = [...points, user]
+    else if (action !== 'ignore') finishPolyline(action === 'close')
+  }
+
   const matrix = $derived.by(() => {
     const m = tikz.place?.view
     return m && `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`
@@ -127,8 +160,10 @@
     mouse = at
     if (e.button === 1) drag = { kind: 'pan', last: at }
     else if (e.button === 0 && tikz.place) {
-      const kind = e.ctrlKey ? 'circle' : e.shiftKey ? 'rectangle' : tikz.settings.shape
-      drag = { kind: 'shape', shape: kind, pressed: at, start: tikz.nearest(toView(at))?.user ?? null, active: false }
+      const free = points.length === 0
+      const kind = free && e.ctrlKey ? 'circle' : free && e.shiftKey ? 'rectangle' : tikz.settings.shape
+      if (kind === 'polyline') drag = { kind: 'vertex' }
+      else drag = { kind: 'shape', shape: kind, pressed: at, start: tikz.nearest(toView(at))?.user ?? null, active: false }
     } else return
     ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
   }
@@ -139,7 +174,7 @@
     if (drag?.kind === 'pan') {
       moved = { ...camera, x: camera.x + at[0] - drag.last[0], y: camera.y + at[1] - drag.last[1] }
       drag = { kind: 'pan', last: at }
-    } else if (drag && !drag.active && Math.hypot(at[0] - drag.pressed[0], at[1] - drag.pressed[1]) >= DRAG_DISTANCE) {
+    } else if (drag?.kind === 'shape' && !drag.active && Math.hypot(at[0] - drag.pressed[0], at[1] - drag.pressed[1]) >= DRAG_DISTANCE) {
       drag = { ...drag, active: true }
     }
   }
@@ -151,12 +186,24 @@
     const drawn = shape
     drag = null
     if (current.kind === 'pan') return
-    if (!current.active) tikz.insert(toView(current.pressed))
+    if (current.kind === 'vertex') addVertex(toView(mouse))
+    else if (!current.active) tikz.insert(toView(current.pressed))
     else if (drawn) tikz.draw(drawn.path)
   }
 
-  /** Esc で、描いている途中の図形を取り消す */
+  /** Esc で、描いている途中の図形を取り消す。折れ線は Enter で終わり、Backspace で 1 つ戻る */
   function keyDown(e: KeyboardEvent) {
+    // マウスがプレビューの上に無ければ、エディタへの入力
+    if (points.length > 0 && !e.isComposing && (e.key === 'Escape' || mouse)) {
+      if (e.key === 'Escape') points = []
+      else if (e.key === 'Enter') finishPolyline(false)
+      else if (e.key === 'Backspace') points = points.slice(0, -1)
+      else return
+      drag = null
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
     if (e.key !== 'Escape' || drag?.kind !== 'shape') return
     e.preventDefault()
     e.stopPropagation()
@@ -253,18 +300,20 @@
   </div>
   <div class="bar">
     <span title="プレビューの上をドラッグすると描けます">図形</span>
-    {#snippet tool(kind: ShapeKind, label: string, hint: string)}
+    {#snippet tool(kind: Tool, label: string, hint: string)}
       <button
         type="button"
         title={hint}
         aria-pressed={tikz.settings.shape === kind}
         onclick={() => {
           tikz.settings.shape = kind
+          points = []
           tikz.saveSettings()
         }}>{label}</button
       >
     {/snippet}
     {@render tool('line', '直線', 'ドラッグで直線を描く')}
+    {@render tool('polyline', '折れ線', 'クリックで頂点を置いて、折れ線や多角形を描く。始点をクリックすると閉じます（cycle）')}
     {@render tool('rectangle', '長方形', 'ドラッグで長方形を描く（いつでも Shift+ドラッグで描けます）')}
     <select
       aria-label="長方形の描き方"
@@ -294,7 +343,9 @@
   {#if tikz.scaleNote}<p class="hint blocked">{tikz.scaleNote}</p>{/if}
   {#if drawing}
     <p class={['hint', { blocked: tikz.blocked }]}>
-      {tikz.blocked ?? (tikz.place ? 'クリックで座標、ドラッグで図形を入力（中ボタンのドラッグかホイールで表示を移動）' : ' ')}
+      {tikz.blocked ?? (tikz.place ? tikz.settings.shape === 'polyline'
+          ? 'クリックで頂点を置く。始点をクリックすると閉じ、最後の点をもう一度クリックすると終わる（Backspace で 1 つ戻る、Esc で取り消し）'
+          : 'クリックで座標、ドラッグで図形を入力（中ボタンのドラッグかホイールで表示を移動）' : ' ')}
     </p>
   {/if}
   <!-- 座標はエディタでも書けるので、キーボードでの操作は用意しない -->
@@ -337,6 +388,14 @@
           <circle class="marker" cx={tikz.marker[0]} cy={tikz.marker[1]} r={6 / scale} />
           <circle class="marker-dot" cx={tikz.marker[0]} cy={tikz.marker[1]} r={2 / scale} />
         {/if}
+        {#if polyline}
+          <g class="shape" transform={matrix}>
+            <path d="M{polyline.map((p) => p.join(',')).join(' L')}{nextClick === 'close' ? ' Z' : ''}" />
+          </g>
+          {#if startAt}
+            <circle class={['start', { close: nextClick === 'close' }]} cx={startAt[0]} cy={startAt[1]} r={6 / scale} />
+          {/if}
+        {/if}
         {#if outline}
           <g class="shape" transform={matrix}>
             {#if outline.kind === 'ellipse'}
@@ -352,6 +411,13 @@
           <circle class="picked" cx={pickedAt[0]} cy={pickedAt[1]} r={4 / scale} />
         {/if}
       </svg>
+      {#if points.length > 0}
+        <!-- 図の上に重ねる（上の行を増やすと、描いている途中で図の位置がずれる） -->
+        <div class="finish" onpointerdown={(e) => e.stopPropagation()}>
+          <button type="button" disabled={points.length < 3} onclick={() => finishPolyline(true)}>閉じる</button>
+          <button type="button" disabled={points.length < 2} onclick={() => finishPolyline(false)}>終わる</button>
+        </div>
+      {/if}
       {#if shape && mouse}
         <!-- 右の端では、マウスの左側に出す -->
         <span
@@ -569,6 +635,34 @@
   }
   .paper circle {
     vector-effect: non-scaling-stroke;
+  }
+  .paper .start {
+    fill: #fff;
+    stroke: #2563eb;
+    stroke-width: 2px;
+  }
+  .paper .start.close {
+    fill: #2563eb;
+  }
+  .finish {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    display: flex;
+    gap: 4px;
+  }
+  .finish button {
+    height: 26px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg-pane);
+    color: var(--fg);
+    cursor: pointer;
+  }
+  .finish button:disabled {
+    color: var(--fg-muted);
+    cursor: default;
   }
   .paper .marker {
     fill: rgb(255 120 0 / 0.2);

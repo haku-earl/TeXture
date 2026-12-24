@@ -58,6 +58,16 @@ async function accept(text: string, label: string, p = project()): Promise<strin
   return from === to ? `${doc.slice(0, from)}|${doc.slice(from)}` : `${doc.slice(0, from)}<${doc.slice(from, to)}>${doc.slice(to)}`
 }
 
+describe('TikZ の cycle', () => {
+  it('線をつなぐ記号の後だけに出す', async () => {
+    for (const path of ['(0,0) -- (1,0) -- cy|', '(1,0)\n  -- cyc|', 'node{a} .. cy|']) {
+      expect(labels(await complete(path))).toEqual(['cycle'])
+    }
+    expect(await complete('cy|')).toBeNull()
+    expect(await complete('A -- cy|')).toBeNull()
+  })
+})
+
 describe('どこで何を出すか', () => {
   const kind = (text: string) => {
     const { state, pos } = at(text)

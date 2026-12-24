@@ -105,6 +105,8 @@ export const GROUPS: ShortcutGroup[] = [
       item('ドラッグ', '選んでいる図形を描く'),
       item('Shift+ドラッグ', '長方形を描く'),
       item('Ctrl+ドラッグ', '円を描く'),
+      item('クリック', '「折れ線」のとき: 頂点を置く。始点をクリックすると閉じる（cycle）'),
+      item(['Enter', 'Backspace'], '「折れ線」のとき: 終わる・1 つ戻る'),
       item('Esc', '描いている図形を取り消す'),
       item(['中ボタンのドラッグ', 'ホイール'], '表示を動かす（Shift+ホイールで左右）'),
       item('Ctrl+ホイール', '拡大・縮小する'),

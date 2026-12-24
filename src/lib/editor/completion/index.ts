@@ -28,6 +28,9 @@ import type { CompletionProject } from './project'
 const NAME = /^[^{},\\\n]*$/
 const FILE_NAME = /^[^{}\\\n]*$/
 
+/** TikZ のパスで、座標や node の後に線をつなぐ記号があるか（`(1,0) -- ` など） */
+const afterPathOperator = (before: string) => /[)}]\s*(--|\|-|-\||\.\.)\s*$/.test(before)
+
 async function argumentCompletions(
   context: CompletionContext,
   argument: ArgumentContext,
@@ -94,6 +97,9 @@ export function completionSource(project: CompletionProject, path: string) {
     const from = word?.from ?? pos
     if ((typed.length < 2 && !context.explicit) || /[A-Za-z0-9@\\]/.test(state.sliceDoc(from - 1, from))) return null
     const options = snippetCompletions(project.snippets, typed, inMath(state, from))
+    if ('cycle'.startsWith(typed) && afterPathOperator(state.sliceDoc(Math.max(0, from - 100), from))) {
+      options.unshift({ label: 'cycle', detail: '始点に戻って閉じる', type: 'keyword' })
+    }
     return options.length > 0 ? { from, options } : null
   }
 }
