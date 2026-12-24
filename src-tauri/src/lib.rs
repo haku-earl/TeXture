@@ -54,6 +54,8 @@ pub fn run() {
             commands::completion::read_folder_texts,
             commands::completion::installed_packages,
             commands::completion::get_snippets,
+            commands::completion::save_snippet,
+            commands::completion::delete_snippet,
             commands::packages::package_catalog,
             commands::packages::search_packages,
             commands::packages::package_alternatives,

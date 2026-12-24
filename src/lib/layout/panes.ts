@@ -42,6 +42,12 @@ export function parseLayout(saved: string | null): PaneLayout {
 export const loadLayout = () => parseLayout(localStorage.getItem(LAYOUT_KEY))
 export const saveLayout = (layout: PaneLayout) => localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout))
 
+/** たたんだ下部パネルの高さ（見出しの行だけ） [px] */
+export const COLLAPSED_HEIGHT = 30
+const COLLAPSED_KEY = 'texture.bottomCollapsed'
+export const loadCollapsed = () => localStorage.getItem(COLLAPSED_KEY) === 'true'
+export const saveCollapsed = (collapsed: boolean) => localStorage.setItem(COLLAPSED_KEY, String(collapsed))
+
 export const DEFAULT_LIMITS: PaneLimits = {
   minSide: 160,
   minCenter: 320,

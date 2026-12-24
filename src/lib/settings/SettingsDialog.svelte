@@ -16,10 +16,12 @@
     onapply: (loaded: ipc.LoadedConfig) => void
     /** 設定ファイルをエディタで開く */
     onopenfile: () => void
+    /** スニペットの画面を開く */
+    onopensnippets: () => void
     onclose: () => void
   }
 
-  let { loaded, build, folder, onapply, onopenfile, onclose }: Props = $props()
+  let { loaded, build, folder, onapply, onopenfile, onopensnippets, onclose }: Props = $props()
 
   const config = $derived(loaded.config)
   const fonts = installedFonts()
@@ -191,6 +193,10 @@
         <code>\usepackage</code> などです。空なら、文書のプリアンブルを自動で使います。図に関係のないパッケージのせいでプレビューが失敗するときだけ、図に必要なものを書いてください。文書のビルドには影響しません。
       </p>
     </fieldset>
+
+    <h3>スニペット</h3>
+    <p class="note">短い文字から、図や表などの決まった形を入力する機能です。登録されているものを見て、変えたり足したりできます。</p>
+    <button type="button" class="plain" onclick={onopensnippets}>スニペットを確認・編集</button>
 
     {#if folder}
       <h3>このフォルダのルートファイル</h3>

@@ -330,8 +330,16 @@ export interface Snippet {
   math: boolean
 }
 
+/** スニペットと、その出どころ */
+export interface SnippetEntry extends Snippet {
+  /** 同梱のものにある prefix か */
+  builtin: boolean
+  /** 書かれている利用者のファイル。同梱のままなら null */
+  file: string | null
+}
+
 export interface LoadedSnippets {
-  snippets: Snippet[]
+  snippets: SnippetEntry[]
   /** 読めなかったファイルと、その理由 */
   error: string | null
 }
@@ -339,6 +347,16 @@ export interface LoadedSnippets {
 /** 同梱と利用者（%APPDATA%/TeXture/snippets/*.toml）のスニペット */
 export function getSnippets(): Promise<LoadedSnippets> {
   return invoke('get_snippets')
+}
+
+/** スニペットを保存する。`original` は編集する前の prefix（新しく作るなら null） */
+export function saveSnippet(original: string | null, snippet: Snippet): Promise<LoadedSnippets> {
+  return invoke('save_snippet', { original, snippet })
+}
+
+/** 利用者のスニペットを消す。同梱のものを変えていたのなら、元に戻る */
+export function deleteSnippet(prefix: string): Promise<LoadedSnippets> {
+  return invoke('delete_snippet', { prefix })
 }
 
 // ---- パッケージ検索（src-tauri/src/packages/） ----

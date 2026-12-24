@@ -15,10 +15,12 @@
     active: string
     /** 支援技術向けのタブ列の名前 */
     label: string
+    /** たたんで見出しだけにしているか。渡すと、見出しの右端に開閉のボタンを出す */
+    collapsed?: boolean
     children: Snippet<[string]>
   }
 
-  let { tabs, active = $bindable(), label, children }: Props = $props()
+  let { tabs, active = $bindable(), label, collapsed = $bindable(), children }: Props = $props()
 </script>
 
 <section class="pane">
@@ -29,15 +31,34 @@
         role="tab"
         class={{ active: tab.id === active }}
         aria-selected={tab.id === active}
-        onclick={() => (active = tab.id)}
+        onclick={() => {
+          active = tab.id
+          if (collapsed) collapsed = false
+        }}
       >
         {tab.label}
       </button>
     {/each}
+    {#if collapsed !== undefined}
+      <button
+        type="button"
+        class="fold"
+        title="{collapsed ? '開く' : 'たたむ'} (Ctrl+J)"
+        aria-label="{label}を{collapsed ? '開く' : 'たたむ'}"
+        aria-expanded={!collapsed}
+        onclick={() => (collapsed = !collapsed)}
+      >
+        <svg class={{ up: collapsed }} viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5" />
+        </svg>
+      </button>
+    {/if}
   </div>
-  <div class="body" role="tabpanel">
-    {@render children(active)}
-  </div>
+  {#if !collapsed}
+    <div class="body" role="tabpanel">
+      {@render children(active)}
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -71,6 +92,14 @@
   .tabs button.active {
     color: var(--fg);
     border-bottom-color: var(--accent);
+  }
+  .tabs .fold {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+  }
+  .fold svg.up {
+    transform: rotate(180deg);
   }
   .body {
     flex: 1;

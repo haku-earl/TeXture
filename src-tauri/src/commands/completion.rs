@@ -39,3 +39,21 @@ pub async fn get_snippets(app: AppHandle) -> Result<snippets::Loaded, String> {
     let dir = settings_dir(&app)?.join(snippets::DIR_NAME);
     blocking(move || Ok(snippets::load(&dir))).await
 }
+
+/// スニペットを保存する（`original` は編集する前の prefix。新しく作るなら無し）
+#[tauri::command]
+pub async fn save_snippet(
+    app: AppHandle,
+    original: Option<String>,
+    snippet: snippets::Snippet,
+) -> Result<snippets::Loaded, String> {
+    let dir = settings_dir(&app)?.join(snippets::DIR_NAME);
+    blocking(move || snippets::save(&dir, original.as_deref(), &snippet)).await
+}
+
+/// 利用者のスニペットを消す（同梱のものを変えていたのなら元に戻す）
+#[tauri::command]
+pub async fn delete_snippet(app: AppHandle, prefix: String) -> Result<snippets::Loaded, String> {
+    let dir = settings_dir(&app)?.join(snippets::DIR_NAME);
+    blocking(move || snippets::delete(&dir, &prefix)).await
+}

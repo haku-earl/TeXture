@@ -13,7 +13,7 @@
   import Editor from './lib/editor/Editor.svelte'
   import EditorTabs from './lib/editor/EditorTabs.svelte'
   import FileTree from './lib/files/FileTree.svelte'
-  import { getSnippets, onFsChange, type LoadedConfig, type Problem } from './lib/ipc'
+  import { getSnippets, onFsChange, type LoadedConfig, type LoadedSnippets, type Problem } from './lib/ipc'
   import PaneTabs from './lib/layout/PaneTabs.svelte'
   import { prepareRenderer } from './lib/math/renderer'
   import { PackagesController } from './lib/packages/packages.svelte'
@@ -27,9 +27,12 @@
   import {
     clampBottomHeight,
     clampSideWidth,
+    COLLAPSED_HEIGHT,
     DEFAULT_LAYOUT,
     fitLayout,
+    loadCollapsed,
     loadLayout,
+    saveCollapsed,
     saveLayout,
     SPLITTER_SIZE,
     type PaneLayout,
@@ -41,6 +44,7 @@
   import { SearchController } from './lib/search/search.svelte'
   import { applyAppearance } from './lib/settings/appearance'
   import SettingsDialog from './lib/settings/SettingsDialog.svelte'
+  import SnippetsDialog from './lib/settings/SnippetsDialog.svelte'
   import { confirmUnsaved, Workspace } from './lib/workspace.svelte'
 
   const ws = new Workspace()
@@ -50,6 +54,8 @@
 
   let settings = $state.raw<LoadedConfig | null>(null)
   let showSettings = $state(false)
+  let snippets = $state.raw<LoadedSnippets | null>(null)
+  let showSnippets = $state(false)
   /** 最後に反映した [editor]。ウィンドウに戻るたびに読み直すので、変わったときだけ反映する */
   let appliedEditor = ''
 
@@ -107,11 +113,19 @@
     }, 200)
   }
 
+  function applySnippets(loaded: LoadedSnippets) {
+    snippets = loaded
+    ws.completion.snippets = loaded.snippets
+  }
+
   let reportedSnippetError: string | null = null
   /** スニペットを読み直す（起動時と、ウィンドウに戻ってきたとき）。誤りは一度だけ知らせる */
   async function reloadSnippets() {
+    const before = snippets
     const loaded = await getSnippets()
-    ws.completion.snippets = loaded.snippets
+    // 読んでいる間に編集画面で保存されたら、そちらが新しい
+    if (snippets !== before) return
+    applySnippets(loaded)
     if (loaded.error && loaded.error !== reportedSnippetError) {
       message(loaded.error, { title: 'TeXture', kind: 'warning' })
     }
@@ -294,7 +308,10 @@
       showSettings = settings !== null
       return
     }
-    if (key === 's') {
+    if (key === 'j') {
+      e.preventDefault()
+      collapsed = !collapsed
+    } else if (key === 's') {
       e.preventDefault()
       ws.save()
     } else if (key === 'w') {
@@ -311,6 +328,9 @@
   let leftTab = $state('files')
   let rightTab = $state('pdf')
   let bottomTab = $state('problems')
+  /** 下部パネルをたたんでいるか */
+  let collapsed = $state(loadCollapsed())
+  $effect(() => saveCollapsed(collapsed))
 
   // ウィンドウの大きさが変わったら、各ペインを収まる大きさに直す
   $effect(() => {
@@ -347,7 +367,10 @@
     canSync={ws.active !== null}
     onsync={() => pdf.forwardSearch()}
     onshowtikz={() => (rightTab = 'tikz')}
-    onshowlog={() => (bottomTab = 'log')}
+    onshowlog={() => {
+      bottomTab = 'log'
+      collapsed = false
+    }}
     onsettings={() => (showSettings = settings !== null)}
   />
 
@@ -357,7 +380,7 @@
     bind:clientHeight={height}
     style:--left="{layout.left}px"
     style:--right="{layout.right}px"
-    style:--bottom="{layout.bottom}px"
+    style:--bottom="{collapsed ? COLLAPSED_HEIGHT : layout.bottom}px"
     style:--splitter="{SPLITTER_SIZE}px"
   >
     <div class="main">
@@ -434,13 +457,17 @@
       </PaneTabs>
     </div>
 
-    <Splitter
-      direction="row"
-      label="下部パネルの高さ"
-      size={layout.bottom}
-      onstart={beginResize}
-      onmove={(d) => resize({ bottom: clampBottomHeight(dragStart.bottom - d, height) })}
-    />
+    {#if collapsed}
+      <div class="edge"></div>
+    {:else}
+      <Splitter
+        direction="row"
+        label="下部パネルの高さ"
+        size={layout.bottom}
+        onstart={beginResize}
+        onmove={(d) => resize({ bottom: clampBottomHeight(dragStart.bottom - d, height) })}
+      />
+    {/if}
 
     <PaneTabs
       label="下部パネル"
@@ -449,6 +476,7 @@
         { id: 'log', label: 'ビルドログ' },
       ]}
       bind:active={bottomTab}
+      bind:collapsed
     >
       {#snippet children(tab)}
         {#if tab === 'problems'}
@@ -471,8 +499,12 @@
     folder={ws.root}
     onapply={handleSettingsChange}
     onopenfile={openConfigFile}
+    onopensnippets={() => (showSnippets = snippets !== null)}
     onclose={() => (showSettings = false)}
   />
+{/if}
+{#if showSnippets && snippets}
+  <SnippetsDialog loaded={snippets} onapply={applySnippets} onclose={() => (showSnippets = false)} />
 {/if}
 
 <style>
@@ -485,6 +517,9 @@
     display: grid;
     grid-template-rows: minmax(0, 1fr) var(--splitter) var(--bottom);
     min-height: 0;
+  }
+  .edge {
+    background: var(--border);
   }
   .main {
     display: grid;
