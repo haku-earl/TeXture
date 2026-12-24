@@ -75,18 +75,13 @@ export interface Skipped {
   reason: string
 }
 
-/** おもな中身が文書クラスか。jlreq のように、付属の .sty があるものも含む */
-function isClass(p: Package): boolean {
-  return p.classes.length > 0 && (p.styles.length === 0 || (p.classes.includes(p.name) && !p.styles.includes(p.name)))
-}
-
 /** フォルダの中身をまとめて挿入するときの、`\\usepackage` に書く名前と、飛ばすもの。`used` は読み込み済みの名前 */
 export function chooseInsertion(packages: Package[], used: string[]): { items: Package[]; skipped: Skipped[] } {
   const skipped: Skipped[] = []
   const items = packages.filter((p) => {
     const reason = !p.installed
       ? '未インストール'
-      : isClass(p)
+      : p.isClass
         ? '文書クラス'
         : p.styles.length === 0
           ? '\\usepackage で読み込むものではない'

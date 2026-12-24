@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { insertUsepackage, usedPackages } from './usepackage'
+import { changeClass, insertUsepackage, usedClass, usedPackages } from './usepackage'
 
 function insert(text: string, ...names: string[]): string {
   const edit = insertUsepackage(text, names.length > 0 ? names : ['new'])
@@ -68,5 +68,37 @@ describe('insertUsepackage', () => {
     // コメントにしてあるものは数えない
     expect(insert('\\documentclass{a}\n%\\usepackage{new}')).toContain('\n\\usepackage{new}\n%')
     expect(insert('\\section{x}')).toBe('noPreamble')
+  })
+})
+
+describe('changeClass', () => {
+  function change(text: string, name: string): string {
+    const edit = changeClass(text, name)
+    return typeof edit === 'string' ? edit : text.slice(0, edit.from) + edit.insert + text.slice(edit.to)
+  }
+
+  it('名前だけを替え、オプションと日付を残す', () => {
+    const text = '% \\documentclass{old}\n\\documentclass[uplatex, % 注\n dvipdfmx]\n{ jsarticle }[2020/01/01]\n\\begin{document}'
+    expect(change(text, 'jlreq')).toBe(
+      '% \\documentclass{old}\n\\documentclass[uplatex, % 注\n dvipdfmx]\n{jlreq}[2020/01/01]\n\\begin{document}',
+    )
+    expect(changeClass('\\documentclass[a,b]{x}', 'y')).toMatchObject({ before: 'x', options: 'a,b' })
+    expect(change('\\documentclass{x}', 'y')).toBe('\\documentclass{y}')
+  })
+
+  it('無ければ先頭に書き足す', () => {
+    expect(change('', 'jlreq')).toBe('\\documentclass[uplatex,dvipdfmx]{jlreq}\n')
+    expect(change('\\section{a}', 'jlreq')).toBe('\\documentclass[uplatex,dvipdfmx]{jlreq}\n\\section{a}')
+  })
+
+  it('同じクラス、読み取れないとき', () => {
+    expect(change('\\documentclass[a]{jlreq}', 'jlreq')).toBe('used')
+    expect(change('\\documentclass{\\myclass}', 'jlreq')).toBe('unreadable')
+    expect(change('\\documentclass[a', 'jlreq')).toBe('unreadable')
+  })
+
+  it('使っているクラス', () => {
+    expect(usedClass('%\\documentclass{a}\n\\documentclass[x]{b}')).toBe('b')
+    expect(usedClass('\\section{x}')).toBeNull()
   })
 })

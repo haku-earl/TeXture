@@ -25,8 +25,32 @@
   const favorite = $derived(packages.folders.favorites.includes(item.name))
   const inFolders = $derived(packages.folders.folder.filter((f) => f.packages.includes(item.name)).length)
   const detail = $derived(packages.details.get(item.name))
-  const used = $derived(item.styles.some((s) => packages.used.includes(s)))
+  let chosenClass = $state<string | null>(null)
+  const className = $derived(
+    chosenClass ?? item.classes.find((c) => packages.usedClasses.includes(c)) ?? item.classes[0],
+  )
+  const used = $derived(
+    item.styles.some((s) => packages.used.includes(s)) || item.classes.some((c) => packages.usedClasses.includes(c)),
+  )
 </script>
+
+{#snippet classButton()}
+  {#if className}
+    <button
+      type="button"
+      class="insert"
+      title="文書クラスを {className} に替える（オプションは残します）"
+      onclick={() => packages.setClass(item.name, className)}>\documentclass{'{'}{className}{'}'}</button
+    >
+    {#if item.classes.length > 1}
+      <select aria-label="文書クラス" value={className} onchange={(e) => (chosenClass = e.currentTarget.value)}>
+        {#each item.classes as name (name)}
+          <option value={name}>{name}</option>
+        {/each}
+      </select>
+    {/if}
+  {/if}
+{/snippet}
 
 <article class="card">
   <div class="head">
@@ -83,6 +107,7 @@
   {/if}
 
   <div class="actions">
+    {#if item.isClass}{@render classButton()}{/if}
     {#if style}
       <button type="button" class="insert" title="プリアンブルに挿入" onclick={() => packages.insert(item.name, style)}
         >\usepackage{'{'}{style}{'}'}</button
@@ -94,9 +119,8 @@
           {/each}
         </select>
       {/if}
-    {:else if item.classes.length > 0}
-      <span class="note">文書クラス: {item.classes.slice(0, 3).join(', ')}</span>
     {/if}
+    {#if !item.isClass}{@render classButton()}{/if}
     {#if !item.installed && packages.catalog?.texlive}
       <button
         type="button"
@@ -214,10 +238,6 @@
     user-select: text;
   }
   .meta,
-  .note {
-    color: var(--fg-muted);
-    font-size: 12px;
-  }
   .topics,
   .actions,
   .folders {

@@ -3,7 +3,7 @@
 import { ask, message } from '@tauri-apps/plugin-dialog'
 import { SvelteMap, SvelteSet } from 'svelte/reactivity'
 import type { BuildController } from '../build/build.svelte'
-import { insertUsepackage, usedPackages } from '../editor/usepackage'
+import { changeClass, insertUsepackage, usedClass, usedPackages } from '../editor/usepackage'
 import * as ipc from '../ipc'
 import { basename } from '../paths'
 import type { Workspace } from '../workspace.svelte'
@@ -77,6 +77,8 @@ export class PackagesController {
   readonly counts = $derived(countTopics(this.catalog?.packages ?? []))
   /** この文書で使っているパッケージの名前（\usepackage に書かれているもの） */
   used = $state.raw<string[]>([])
+  /** この文書の文書クラス */
+  usedClasses = $state.raw<string[]>([])
   /** \usepackage に書く名前から、パッケージを引く */
   readonly #byStyle = $derived.by(() => {
     const map = new Map<string, ipc.Package>()
@@ -174,6 +176,7 @@ export class PackagesController {
     if (active) this.#ws.completion.sync(active.path, active.current.doc.toString())
     const sources = this.#ws.completion.sources.filter((f) => /\.tex$/i.test(f.path))
     this.used = [...new Set(sources.flatMap((f) => usedPackages(f.text)))]
+    this.usedClasses = sources.map((f) => usedClass(f.text)).filter((c) => c !== null)
   }
 
   /** 文書が編集された。「使用中」の表示を直す（パネルを一度も開いていなければ何もしない） */
@@ -300,7 +303,7 @@ export class PackagesController {
       return
     }
     try {
-      const root = await this.#build.findRoot(active.path, true)
+      const root = await this.#rootFile(active.path, active.current.doc.toString())
       if (!root) return
       await this.#ws.openFile(root)
       const doc = this.#ws.findDoc(root)
@@ -329,6 +332,58 @@ export class PackagesController {
       this.#store(items.reduceRight((folders, i) => withRecent(folders, i.name), this.folders))
     } catch (e) {
       this.#notify(String(e), true)
+    }
+  }
+
+  /** ルートファイルの文書クラスを `className` に替える */
+  async setClass(name: string, className: string) {
+    const active = this.#ws.active
+    if (!active) {
+      this.#notify('先に、文書クラスを替える文書を開いてください', true)
+      return
+    }
+    try {
+      const root = await this.#rootFile(active.path, active.current.doc.toString())
+      if (!root) return
+      await this.#ws.openFile(root)
+      const doc = this.#ws.findDoc(root)
+      if (!doc) return
+      const edit = changeClass(doc.current.doc.toString(), className)
+      if (edit === 'used') {
+        this.#notify(`${basename(root)} の文書クラスは、もう ${className} です`, false)
+        return
+      }
+      if (edit === 'unreadable') {
+        this.#notify(`${basename(root)} の \\documentclass を読み取れないので、替えられません`, true)
+        return
+      }
+      const line = doc.insert(edit.from, edit.insert, className, edit.to)
+      const place = `${basename(root)} の ${line} 行目`
+      this.#notify(
+        edit.before === null
+          ? `${place}に \\documentclass[${edit.options}]{${className}} を書き足しました（Ctrl+Z で戻せます）`
+          : `${place}の文書クラスを ${edit.before} から ${className} に替えました（Ctrl+Z で戻せます）` +
+              (edit.options ? `\nオプション [${edit.options}] はそのままです。${className} に無いものがあれば直してください` : ''),
+        false,
+        edit.options ? LONG_NOTICE : undefined,
+      )
+      this.refreshUsed()
+      this.#store(withRecent(this.folders, name))
+    } catch (e) {
+      this.#notify(String(e), true)
+    }
+  }
+
+  /** 文書クラスや \usepackage を書くファイル。まだどこにも \documentclass が無ければ、開いている文書 */
+  async #rootFile(path: string, text: string): Promise<string | null> {
+    // 保存していない \documentclass もあるので、開いている文書を先に見る
+    if (usedClass(text) !== null) return path
+    try {
+      return await this.#build.findRoot(path, true)
+    } catch (e) {
+      // % !TEX root の指定が間違っているときは、別のファイルに書かない
+      if (!/\.tex$/i.test(path) || /^\s*%\s*!\s*TEX\s+root/im.test(text)) throw e
+      return path
     }
   }
 

@@ -337,6 +337,8 @@ export interface Package {
   /** \usepackage に書ける名前。先頭がおもなもの */
   styles: string[]
   classes: string[]
+  /** おもな中身が文書クラスか。付属の .sty があるものも含む */
+  isClass: boolean
   installed: boolean
   /** まとめて配布されているときの、まとまりの名前 */
   bundle: string | null

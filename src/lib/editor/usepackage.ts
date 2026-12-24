@@ -9,6 +9,10 @@ interface Loaded {
   names: string[]
   from: number
   end: number
+  /** { } の中身の範囲 */
+  inner: { from: number; to: number }
+  /** [ ] の中身。無ければ空 */
+  options: string
 }
 
 /** 読み込みの命令。`masked` は maskSource でコメントなどを除いたもの */
@@ -26,6 +30,8 @@ function loads(masked: string): Loaded[] {
       names: names.text.split(',').map((n) => n.trim()).filter((n) => /^[^\s\\#{}]+$/.test(n)),
       from: m.index,
       end: date?.end ?? names.end,
+      inner: { from: names.from, to: names.end - 1 },
+      options: options?.text.trim() ?? '',
     })
   }
   return found
@@ -75,4 +81,38 @@ export function insertUsepackage(text: string, names: string[]): PackageInsertio
   // 後ろがコメントだけなら、その行の次に入れる。命令が続いていれば、その前に入れて次の行へ送る
   if (!masked.slice(last.end, lineEnd).trim()) return { from: lineEnd, insert: `\n${lines}`, names: added }
   return { from: last.end, insert: `\n${lines}\n`, names: added }
+}
+
+/** `\\documentclass` に書かれている名前。無ければ null */
+export function usedClass(text: string): string | null {
+  return loads(maskSource(text)).find((l) => l.command === 'documentclass')?.names[0] ?? null
+}
+
+export interface ClassChange {
+  from: number
+  to: number
+  insert: string
+  /** 前のクラス。`\\documentclass` が無かったときは null */
+  before: string | null
+  /** 残したオプション（無かったときは、書き足したもの） */
+  options: string
+}
+
+/** `\\documentclass` が無い文書に書き足すときのオプション */
+const DEFAULT_OPTIONS = 'uplatex,dvipdfmx'
+
+/**
+ * 文書クラスを `name` に替える。オプションは残す。`\\documentclass` が無ければ先頭に書き足す。
+ * すでに同じクラスなら 'used'、命令の中身を読み取れなければ 'unreadable'
+ */
+export function changeClass(text: string, name: string): ClassChange | 'used' | 'unreadable' {
+  const masked = maskSource(text)
+  const current = loads(masked).find((l) => l.command === 'documentclass')
+  if (!current) {
+    if (/\\documentclass(?![A-Za-z@])/.test(masked)) return 'unreadable'
+    return { from: 0, to: 0, insert: `\\documentclass[${DEFAULT_OPTIONS}]{${name}}\n`, before: null, options: DEFAULT_OPTIONS }
+  }
+  if (current.names.length !== 1) return 'unreadable'
+  if (current.names[0] === name) return 'used'
+  return { ...current.inner, insert: name, before: current.names[0], options: current.options }
 }

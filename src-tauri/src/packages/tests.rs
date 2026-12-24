@@ -211,3 +211,47 @@ fn 受け入れ条件_オフラインで_tcolorbox_が上位5件に出る() {
         assert!(used[0].alternatives.iter().any(|a| a == name), "{used:?}");
     }
 }
+
+#[test]
+fn 文書クラスはおもなものを先頭にする() {
+    let entry = |name: &str, classes: &[&str]| {
+        let files: String = classes
+            .iter()
+            .map(|c| format!(" texmf-dist/tex/latex/x/{c}.cls\n"))
+            .collect();
+        format!("name {name}\ncategory Package\nrevision 1\nrunfiles size=1\n{files}\n")
+    };
+    let database = entry(
+        "koma-script",
+        &["koma-script-source-doc", "scrbook", "scrartcl"],
+    ) + &entry("zz", &["aa", "zz"])
+        + &entry("jsclasses", &["jsbook", "jsarticle", "jsbook"]);
+    let library = Library::build(Some(&database), &HashSet::new(), &Default::default()).unwrap();
+    let classes = |name: &str| library.find(name).unwrap().classes.clone();
+    assert_eq!(classes("koma-script")[0], "scrartcl");
+    assert_eq!(classes("zz"), ["zz", "aa"]);
+    assert_eq!(classes("jsclasses"), ["jsarticle", "jsbook"]);
+}
+
+#[test]
+fn おもな中身が文書クラスかどうか() {
+    let entry = |name: &str, files: &[&str]| {
+        let files: String = files
+            .iter()
+            .map(|f| format!(" texmf-dist/tex/latex/x/{f}\n"))
+            .collect();
+        format!("name {name}\ncategory Package\nrevision 1\nrunfiles size=1\n{files}\n")
+    };
+    let database = entry("jlreq", &["jlreq.cls", "jlreq-complements.sty"])
+        + &entry("jsclasses", &["jsarticle.cls", "okumacro.sty"])
+        + &entry("only", &["other.cls"])
+        + &entry("both", &["both.cls", "both.sty"])
+        + &entry("extra", &["demo.cls", "extra.sty"])
+        + &entry("style", &["style.sty"]);
+    let library = Library::build(Some(&database), &HashSet::new(), &Default::default()).unwrap();
+    let found: Vec<bool> = ["jlreq", "jsclasses", "only", "both", "extra", "style"]
+        .iter()
+        .map(|n| library.find(n).unwrap().is_class)
+        .collect();
+    assert_eq!(found, [true, true, true, false, false, false]);
+}

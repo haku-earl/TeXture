@@ -35,6 +35,8 @@ pub struct Package {
     /// `\usepackage` に書ける名前。先頭がおもなもの
     pub styles: Vec<String>,
     pub classes: Vec<String>,
+    /// おもな中身が文書クラスか。付属の .sty があるものも含む
+    pub is_class: bool,
     pub installed: bool,
     /// まとめて配布されているときの、まとまりの名前
     pub bundle: Option<String>,
@@ -69,6 +71,7 @@ pub struct Catalog {
 struct Extra {
     well_known: HashSet<String>,
     main: HashMap<String, String>,
+    main_class: HashMap<String, String>,
     package: Vec<ExtraPackage>,
 }
 
@@ -381,6 +384,14 @@ fn collect(
             let mut styles = e.styles;
             styles.sort_by_key(|s| (!s.eq_ignore_ascii_case(main), s.to_lowercase()));
             styles.dedup();
+            let main = extra.main_class.get(&e.name).unwrap_or(&e.name);
+            let mut classes = e.classes;
+            classes.sort_by_key(|c| (!c.eq_ignore_ascii_case(main), c.to_lowercase()));
+            classes.dedup();
+            let is_class = !classes.is_empty()
+                && (styles.is_empty()
+                    || extra.main_class.contains_key(&e.name)
+                    || classes.contains(&e.name) && !styles.contains(&e.name));
             Package {
                 key: e.catalogue.unwrap_or_else(|| e.name.clone()),
                 name: e.name,
@@ -390,7 +401,8 @@ fn collect(
                 also: e.also,
                 revision: e.revision,
                 styles,
-                classes: e.classes,
+                classes,
+                is_class,
                 installed: true,
                 bundle: None,
             }

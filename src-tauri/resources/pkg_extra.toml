@@ -27,6 +27,16 @@ koma-script = "typearea"
 fontawesome5 = "fontawesome5"
 jsclasses = "okumacro"
 
+# おもな中身が文書クラスのパッケージと、初めに選んでおくクラス。
+# パッケージと同じ名前のクラスがあるもの（jlreq など）と、.sty の無いものは書かなくてよい
+[main_class]
+koma-script = "scrartcl"
+jsclasses = "jsarticle"
+bxjscls = "bxjsarticle"
+uplatex = "ujarticle"
+platex = "jarticle"
+latex = "article"
+
 # まとめて配布されていて、TeX Live のデータベースには単独で載っていないパッケージ。topics は CTAN の分類。
 # CTAN に単独のページが無いものは、key にまとまりの CTAN での名前を書く
 [[package]]
