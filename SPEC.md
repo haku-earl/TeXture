@@ -391,3 +391,8 @@ sync_on_scroll = false     # エディタのスクロールに PDF を追従さ�
 [tikz]
 preamble = ''              # TikZ プレビュー用のプリアンブル。空なら文書のプリアンブルを使う
 ```
+
+### 4.11 配布
+- インストーラ（NSIS / MSI）には、TeXture のライセンス（`LICENSE.txt`）と、使っている第三者のライセンスの一覧（`THIRD_PARTY_LICENSES.txt`）を入れ、インストール先に置く。
+- 第三者の一覧は `npm run licenses` が lockfile から作る。ライセンス文の見つからない部品があれば失敗し、一覧が古ければ CI が失敗する。
+- `v` で始まるタグを push すると、GitHub Actions がインストーラを作り、下書きの Release に添付する。公開は人が行う。タグとアプリの版が違えば失敗する。

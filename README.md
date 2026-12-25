@@ -62,6 +62,13 @@ cargo test --manifest-path src-tauri/Cargo.toml   # Rust のテスト
 ```
 
 Rust のテストの前に、一度 `npm run build` が必要です。
+依存するライブラリを変えたら、`npm run licenses` でライセンスの一覧を作り直してください。
+
+### 新しい版を出す
+
+1. `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` の版をそろえて上げ、`npm install` と `cargo check --manifest-path src-tauri/Cargo.toml` で lockfile にも反映し、コミットして push します。
+2. `git tag v0.1.0`、`git push origin v0.1.0` のように、版と同じ番号のタグを push します。
+3. GitHub Actions がインストーラを作り、下書きの Release に添付します。内容を確かめて公開します。
 
 Tauri 2、Rust、Svelte 5、CodeMirror 6、PDF.js、MathJax を使っています。仕様は [SPEC.md](SPEC.md)、これまでの経過と制限は [docs/progress.md](docs/progress.md) にあります。
 
@@ -69,4 +76,4 @@ Tauri 2、Rust、Svelte 5、CodeMirror 6、PDF.js、MathJax を使っていま�
 
 [MIT License](LICENSE.md) です。
 
-使用しているライブラリには、それぞれのライセンス（MIT、Apache-2.0、BSD、MPL-2.0 など）が適用されます。パッケージの分類とその説明は [CTAN](https://ctan.org/) の情報をもとにしています。
+使用しているライブラリには、それぞれのライセンス（MIT、Apache-2.0、BSD、MPL-2.0 など）が適用されます。一覧と全文は [THIRD_PARTY_LICENSES.txt](src-tauri/licenses/THIRD_PARTY_LICENSES.txt) にあり、インストール先のフォルダにも入ります。パッケージの分類とその説明は [CTAN](https://ctan.org/) の情報をもとにしています。

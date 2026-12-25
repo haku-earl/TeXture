@@ -38,6 +38,9 @@ jobs:
         with:
           workspaces: src-tauri
 
+      - name: 同梱するライセンスの一覧が最新か
+        run: npm run licenses -- --check
+
       - name: rustfmt
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
 

@@ -31,6 +31,10 @@
     "targets": ["nsis", "msi"],
     "category": "Productivity",
     "shortDescription": "日本語 LaTeX エディタ",
+    "resources": {
+      "../LICENSE.md": "LICENSE.txt",
+      "licenses/THIRD_PARTY_LICENSES.txt": "THIRD_PARTY_LICENSES.txt"
+    },
     "windows": {
       "nsis": {
         "installMode": "currentUser",

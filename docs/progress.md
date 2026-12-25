@@ -741,3 +741,17 @@
 手で確認する手順（追加）:
 4. TikZ パネルで「折れ線」を選び、3 点以上クリックしてから始点をクリックする → `\draw … -- cycle;` が入り、図に反映されること。
 5. 作り直したインストーラで入れ、タスクバーとスタートメニューのアイコンが新しいものになっていること（Windows が古いアイコンを覚えていて、すぐに変わらないことがある）。
+
+#### 配布の準備（SPEC.md §4.11）
+やったこと:
+- `npm run licenses`（`scripts/licenses.mjs`）で、アプリに入る crate と npm パッケージのライセンスの一覧を作り、インストーラに同梱した。ライセンス文の無い部品は、同じ作者の部品の文か、配布元から写した `src-tauri/licenses/extra/` で補う。CI で、古くなっていないかを調べる。
+- `v*` のタグを push すると、GitHub Actions（`release.yml`）がインストーラを作り、下書きの Release に添付する。
+
+未解決・制限:
+- `release.yml` は、GitHub 上ではまだ動かしていない（版の照合と、同梱するところまでは手元で確認した）。
+- 手元で `npm run tauri build` を実行すると、実行ファイルに Windows のユーザー名を含むパスが入る。配布には GitHub で作ったものを使う。
+- インストーラに署名は無い。
+
+手で確認する手順:
+1. push した後、GitHub の「Actions」で CI が成功すること。
+2. `v0.1.0` のタグを push し、下書きの Release に `.exe` と `.msi` が付くこと。入れたフォルダに `LICENSE.txt` と `THIRD_PARTY_LICENSES.txt` があること。
